@@ -1,0 +1,22 @@
+# Mục lục topics
+
+`topics/` là lộ trình bài học về cơ chế, kiến trúc, invariant và failure model. Dùng [learning path](../roadmap/LEARNING_PATH.md) để học theo thứ tự; dùng [API catalog](../api-catalog/README.md) khi cần semantics/chữ ký cụ thể của method. Quy tắc ranh giới nằm trong [CONTENT_BOUNDARIES](../docs/CONTENT_BOUNDARIES.md).
+
+| # | Topic | Trọng tâm |
+| --- | --- | --- |
+| 01 | [Nền tảng PHP](01-php-foundation/README.md) | Composer, type system, closure, attributes, reflection và cách PHP features hỗ trợ Laravel |
+| 02 | [Request lifecycle](02-request-lifecycle/README.md) | Bootstrap, HTTP/console flow, middleware unwind, terminate và state trong long-lived process |
+| 03 | [Container và providers](03-container-providers/README.md) | Dependency resolution, binding lifetime, contextual composition và provider lifecycle |
+| 04 | [Routing và middleware](04-routing-middleware/README.md) | Route matching, parameter binding, middleware pipeline, response và exception boundary |
+| 05 | [Database và Eloquent](05-database-eloquent/README.md) | Hydration, persistence, relationship query shape, invariant, transaction và concurrency |
+| 06 | [Application systems](06-application-systems/README.md) | Auth, event, queue, cache, storage/mail và consistency giữa subsystem |
+| 07 | [Patterns và architecture](07-patterns-architecture/README.md) | Facade, Strategy/driver, Manager, Pipeline, Observer, modular monolith và CQRS |
+| 08 | [Operations và performance](08-operations-performance/README.md) | Rolling deploy, SLO, capacity, security posture, observability và runbook |
+| 09 | [Testing strategy](09-testing-strategy/README.md) | Test boundary/evidence, authorization matrix, DB concurrency và fake limitations |
+| 10 | [Reliable workflows](10-reliable-workflows/README.md) | Idempotency, outbox/inbox, leases/fencing, ordering, retry budget và compensation |
+| 11 | [API boundaries](11-api-boundaries/README.md) | Authentication/authorization, validation, serialization, versioning và abuse control |
+| 12 | [Multi-tenant isolation](12-tenant-isolation/README.md) | Tenant identity/membership, schema constraints, context lifecycle, RLS và cross-tenant proof |
+
+## Labs theo chủ đề
+
+Mở [thư viện labs](../examples/labs/README.md) để chọn theo mục tiêu và dependency. Labs nâng cao mới trải từ idempotency/query/cache tới webhook, file security và zero-downtime migration.
