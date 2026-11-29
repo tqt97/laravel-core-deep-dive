@@ -1,0 +1,41 @@
+# Thư viện labs Laravel
+
+Labs là hướng dẫn thực hành gắn vào ứng dụng Laravel mới, không phải package độc lập. Mỗi bài nêu phiên bản, dependency, setup, đoạn mã theo file, cách quan sát kết quả và giới hạn. Mọi kết luận phụ thuộc database/cache/queue phải xác minh trên driver mục tiêu.
+
+## Chọn lab theo mục tiêu
+
+| Mục tiêu | Lab | Mức / môi trường chính |
+| --- | --- | --- |
+| Trace HTTP lifecycle và middleware unwind | [Request lifecycle](request-lifecycle/README.md) | Cơ bản · Laravel app |
+| Thay implementation qua container/provider | [Container/provider](container-provider/README.md) | Trung cấp · Laravel app |
+| Route binding và exception contract | [Routing/exception](routing-exception/README.md) | Trung cấp · Laravel + SQLite |
+| Đo N+1, query shape và execution plan | [Eloquent query performance](eloquent-query-performance/README.md) | Nâng cao · Laravel + MySQL/PostgreSQL |
+| Rollout đổi schema qua nhiều release | [Zero-downtime migration](zero-downtime-migration/README.md) | Nâng cao · MySQL/PostgreSQL + app/worker nhiều version |
+| Transaction, row lock và inventory race | [Database concurrency](database-concurrency/README.md) | Nâng cao · MySQL/InnoDB |
+| Auth API và replay an toàn khi client retry | [HTTP idempotency](api-idempotency/README.md) | Nâng cao · Sanctum + database thật |
+| Xác thực webhook và chống replay | [Webhook security](webhook-security/README.md) | Nâng cao · HMAC + database/outbox |
+| Job sau commit và handler chạy lặp | [Production systems](production-systems/README.md) | Nâng cao · database queue/cache lock |
+| Gộp cache miss và phục vụ stale | [Cache stampede](cache-stampede/README.md) | Nâng cao · Redis + nhiều worker |
+| Upload private, scan và kiểm soát download | [Secure file uploads](secure-file-uploads/README.md) | Nâng cao · filesystem + queue + scanner adapter |
+| Strategy, service tags và Pipeline | [Architecture patterns](architecture-patterns/README.md) | Trung cấp · Laravel + Pest |
+| Tenant scope qua DB/request/queue/storage | [Tenant isolation](tenant-isolation/README.md) | Nâng cao · MySQL/PostgreSQL |
+| Outbox relay, crash window và inbox dedupe | [Transactional outbox](outbox-relay/README.md) | Nâng cao · DB + queue broker |
+
+## Trình tự gợi ý
+
+1. [Database concurrency](database-concurrency/README.md) để hiểu invariant và transaction.
+2. [HTTP idempotency](api-idempotency/README.md) để nối client retry với unique key và response replay.
+3. [Production systems](production-systems/README.md) để hiểu worker retry, `afterCommit` và handler idempotent.
+4. [Transactional outbox](outbox-relay/README.md) để đóng crash window DB-to-broker.
+5. [Cache stampede](cache-stampede/README.md) và [query performance](eloquent-query-performance/README.md) để tối ưu dưới concurrency dựa trên metrics.
+6. [Webhook security](webhook-security/README.md) và [secure uploads](secure-file-uploads/README.md) để bảo vệ input từ hệ thống ngoài/người dùng.
+7. [Zero-downtime migration](zero-downtime-migration/README.md) để triển khai schema tương thích request/worker nhiều release.
+8. [Tenant isolation](tenant-isolation/README.md) để đưa authorization boundary xuyên mọi subsystem.
+
+## Trước khi copy code
+
+- Đọc version/PHP/driver ở đầu bài; so với `composer.lock` ứng dụng.
+- Thay placeholder, policy, schema và auth theo domain; không dùng token/test secret thật.
+- Dùng dữ liệu giả, database/cache namespace tách biệt; không flush cache hoặc chạy migration trên môi trường dùng chung.
+- Ghi expected observation, actual result, engine/version và mọi sai khác. Một fake/SQLite run không chứng minh semantics MySQL, PostgreSQL, Redis, SQS hay provider thật.
+- Chạy tests của ứng dụng sau khi tích hợp code; hướng dẫn trong repo chưa runtime-verified trừ khi có evidence riêng.
