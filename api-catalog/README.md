@@ -1,0 +1,111 @@
+# Danh mục API Laravel
+
+Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **38 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
+
+Nội dung ưu tiên Laravel **13.44.1** theo framework source `13.x`, đối chiếu ngày **29-11-2026**. Nhánh `13.x` là rolling reference; kiểm tra `composer.lock`, PHP version, database/queue/cache driver và package version của ứng dụng trước khi copy ví dụ.
+
+Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md).
+
+## Mục lục
+
+### 01 · Eloquent và database
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Eloquent: truy vấn và ghi](01-eloquent-database/eloquent-query-and-write.md) | `sole`, `firstOrCreate` race recovery/lazy values, `saveOrIgnore`, model `save/update/deleteOrFail`, transaction retry/after-commit, `whereNullSafeEquals`, driver-specific `upsert`, scalar/multi-result reads, vector/read replica |
+| [Eloquent: quan hệ và trạng thái model](01-eloquent-database/eloquent-relationships-and-state.md) | `chaperone`, `withOnly`/`without`, automatic eager loading, pivot `OrFail`, grouped `orWhere`, `push()` graph save, touch controls, `ofMany`, dirty tracking, `toQuery` |
+| [Eloquent: casts, scopes và hooks](01-eloquent-database/eloquent-casts-scopes-and-hooks.md) | value/encrypted/vector/nullable casts, JSON `null` vs SQL `NULL`, `#[Scope]`, `withAttributes`, `afterQuery`, soft delete restore-or-create macros |
+| [Collection và streaming](01-eloquent-database/collections-and-streaming.md) | Collection/LazyCollection, `ensure`, `pipeThrough`, `tapEach`, `chunkBy`, `remember()` memory semantics, cursor/chunk |
+| [Pagination và điều hướng kết quả](01-eloquent-database/pagination-and-query-navigation.md) | offset/simple/cursor pagination, cursor stability, giới hạn per-page, consistency của count và page |
+| [Schema, migrations và introspection](01-eloquent-database/schema-migrations-and-database-introspection.md) | constraints, `change`, `hasIndex`/schema introspection, PostgreSQL transaction pooler/direct connection, scoped FK disabling, DDL rollout, factories/seeders |
+| [Resources, Filesystem và DB observability](01-eloquent-database/resources-filesystem-and-db-observability.md) | Resource serialization, signed storage URLs, upload/copy/move giữa disks, query/transaction telemetry, `db:monitor`, Vitess OLAP |
+
+### 02 · HTTP và bảo mật
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Authentication, Session và Crypto](02-http-security/authentication-session-and-crypto.md) | login throttling, session/cookie lifecycle, Fortify TOTP/passkeys, password confirmation, reset/verification, `Timebox`, Hash và Crypt |
+| [API authentication, token, JWT, Sanctum và Passport](02-http-security/api-authentication-tokens-jwt-and-passport.md) | Chọn stack theo client, Sanctum PAT abilities/expiry/revoke, Passport OAuth2 grant/scope lifecycle, JWT validation/key rotation/revocation |
+| [Authorization và routing](02-http-security/authorization-and-routing.md) | Gate/Policy, middleware stack, scoped/soft-delete binding, route metadata, signed URL body boundary, `Uri`, rate limit/proxy trust, QUERY/CSRF |
+| [CSRF, CORS và ranh giới trình duyệt](02-http-security/csrf-cors-and-browser-boundaries.md) | `PreventRequestForgery` Laravel 13, CORS credentials/preflight, Sanctum SPA cookies, webhook signature/inbox/idempotency |
+| [Security headers và CSP](02-http-security/security-headers-and-csp.md) | CSP Report-Only/nonce với Vite, HSTS qua proxy, frame ancestors, cache/content headers |
+| [Validation và Request](02-http-security/validation-and-requests.md) | input bag selection, `safe`, `exclude`/`prohibited`, nested allowlist, numeric resource-exhaustion bounds, file quarantine, Form Request normalization, typed input, tenant-scoped model resolution |
+| [HTTP Client và Response](02-http-security/http-client-and-responses.md) | URI templates/SSRF redirects, middleware/macro, timeout/retry/pool/batch/fake, streaming và response |
+| [Exception reporting và rendering](02-http-security/exception-reporting-and-rendering.md) | report/render boundary, JSON negotiation, context, throttling và log storm |
+
+### 03 · Queue, event và realtime
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Queue và cache](03-queues-events/queues-and-cache.md) | after-commit/outbox, payload/model restore + relation constraints, retry/timeout/visibility, FIFO groups/SQS overflow, listener debounce, global pause/resume, Redis safe retries, overlap lock, backlog/retention, cache consistency |
+| [Events, Notifications và Mail](03-queues-events/events-notifications-mail.md) | queued listener retry/event cache, after-commit/defer, per-channel routing, one-time fake assertions, notification veto/telemetry/missing-model, locale và outbox |
+| [Broadcasting và realtime](03-queues-events/broadcasting-and-realtime.md) | private/presence authorization, Sanctum SPA route, Mercure Echo connector, `toOthers`/socket ID, `ShouldRescue`, reconnect và delivery limits |
+
+### 04 · Nội dung và presentation
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Image manipulation](04-content-presentation/image-manipulation.md) | immutable/conditional pipeline, crop/encode, custom transforms/drivers, GD/Imagick, SSRF và resource limits |
+| [Localization và String APIs](04-content-presentation/localization-and-string-apis.md) | translations/allowlisted locale, pluralization, Number parse/format, Markdown XSS policy và fluent strings |
+| [Views, Blade và components](04-content-presentation/views-blade-and-components.md) | escaping/XSS, composers, nested component `@aware`, fragments, inline Blade render, stacks và view cache |
+
+### 05 · Runtime và vận hành
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Artisan, testing và concurrency](05-runtime-operations/artisan-testing-and-concurrency.md) | command APIs, DB/HTTP contract assertions, time travel, scoped fakes, `Concurrency`, deferred work |
+| [Configuration, Logging và diagnostics](05-runtime-operations/configuration-logging-and-diagnostics.md) | config cache, Cloud runtime detection, structured context, redaction, query diagnostics và health probes |
+| [Context, Process và Scheduling](05-runtime-operations/context-processes-scheduling.md) | context propagation, process timeout, scheduler locks, sub-minute tasks và deploy interrupt |
+| [Octane và Horizon](05-runtime-operations/octane-and-horizon.md) | long-lived worker state, scoped binding, Horizon autoscaling strategy, metrics snapshot và dashboard Gate |
+
+### 06 · First-party packages
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Laravel AI SDK](06-first-party-packages/laravel-ai-sdk.md) | agents, approval, provider/MCP/file tools, conversation recovery, structured output, embeddings, failover và testing |
+| [Precognition, Pennant, Scout và Sanctum](06-first-party-packages/precognition-pennant-scout-sanctum.md) | live validation, flag eager loading/lifecycle, SPA cookie/CSRF, token expiry, queued index và semantic search |
+| [Socialite và OAuth](06-first-party-packages/socialite-oauth.md) | state/callback, account-linking/unlink, scopes/token lifecycle, fake testing; so sánh Sanctum/Passport |
+| [Laravel MCP](06-first-party-packages/laravel-mcp.md) | server/client, tools/resources/prompts, OAuth/Sanctum, authorization, MCP Apps và vận hành an toàn |
+| [Cashier và billing](06-first-party-packages/cashier-billing.md) | Stripe/Paddle, entitlement projection, checkout allowlist, webhook reconciliation, proration, SCA và trạng thái subscription |
+| [Pulse và Telescope](06-first-party-packages/pulse-and-telescope.md) | metrics/entry observability, Redis ingest, sampling/retention, dashboard Gate, filtering và redaction |
+| [Laravel Reverb](06-first-party-packages/reverb-websocket-operations.md) | origin/channel security, reverse proxy/TLS, host-port mapping, connection capacity, Redis Pub/Sub scaling và reconnect/delivery |
+| [MongoDB Laravel Integration](06-first-party-packages/mongodb-laravel-integration.md) | document modeling, embedded/reference relations, aggregation/index, vector search, transaction topology và feature compatibility |
+| [Laravel Boost cho agent workflows](06-first-party-packages/laravel-boost-agent-workflows.md) | guidelines/skills/rules, docs version-aware, MCP tools, update workflow và quyền truy cập dữ liệu/code |
+| [Laravel Package Development](06-first-party-packages/package-development.md) | package skeleton, provider/discovery, config/routes/migrations publishing, `optimizes()`/`reloads()`, Testbench và release discipline |
+
+### 07 · Laravel 13 additions
+
+| Bài viết | Trọng tâm |
+|---|---|
+| [Các API Laravel 13 ít được chú ý](07-laravel-13-additions/laravel-13-lesser-known-apis.md) | Form Request model lookup/strict input, QUERY/CSRF, Markdown negotiation, JSON:API Resources, `Cache::touch`, Vitess `olap`, scheduler locks; API liên quan nằm thêm ở Eloquent, Validation, HTTP và Testing |
+
+### 08 · Core runtime và helper APIs
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Service Container, Providers và dependency resolution](08-core-runtime-apis/container-providers-and-resolution.md) | binding/lifetime, contextual attributes, `BindWhen`, tags, resolution hooks, `Container::call` nullable defaults Laravel 13 và provider lifecycle |
+| [Helpers, Arr và data access](08-core-runtime-apis/helpers-arr-and-data-access.md) | `data_get` wildcard, `Arr` dot/value filters và typed getters, `blank`/`filled`, `rescue`, `retry`, `defer`, `Pipeline::withinTransaction`, `Benchmark`, `Uri`, `Sleep`, `Timebox`, `Lottery` |
+
+## Cách dùng catalog
+
+1. Xác định object nhận lời gọi: facade, request, response, model, builder, collection hay package class.
+2. Đọc input/output, exception, side effect, version và driver assumptions trước khi dùng.
+3. Tách validation, authorization, transaction và database constraint; một API tiện lợi hiếm khi thay cả bốn boundary.
+4. Với queue/cache/streaming, kiểm tra retry, idempotency, lock, process lifecycle và eventual consistency.
+5. Snippet minh họa cần được lắp vào model/provider/config thật và xác minh trên runtime mục tiêu. Fake không chứng minh provider hoặc production driver hoạt động.
+
+Catalog cố ý không lặp lại bài học về transaction/outbox, idempotency, API boundary, deploy rollout hay testing evidence. Mỗi bài liên kết tới topic liên quan khi cần hiểu flow và quyết định xuyên subsystem.
+
+## Phạm vi và chủ đề chưa có bài riêng
+
+Catalog bao phủ Laravel Framework và một số first-party package phổ biến; package-specific APIs được tách riêng khi semantics/provider khác nhau. Các hướng mở rộng tiếp theo có thể là đào sâu riêng **Passport/Fortify** nếu cần đi xa hơn phần nền authentication/security hiện có. Các bài hiện tại cũng không thay thế reference chuyên biệt cho từng database/queue/cache driver. Danh sách nguồn chính thức nằm trong [REFERENCES](../docs/REFERENCES.md).
+
+## Lộ trình học liên quan
+
+- [Database/Eloquent](../topics/05-database-eloquent/README.md) · [Chọn chiến lược persistence](../topics/05-database-eloquent/API_SELECTION.md)
+- [API boundaries](../topics/11-api-boundaries/README.md) · [Testing strategy](../topics/09-testing-strategy/README.md) · [Reliable workflows](../topics/10-reliable-workflows/README.md)
+- [Tenant isolation](../topics/12-tenant-isolation/README.md) · [Lab](../examples/labs/tenant-isolation/README.md): cách ghép API auth, Eloquent, container, queue và filesystem để ngăn cross-tenant access.
+- [Reliable workflows](../topics/10-reliable-workflows/README.md) · [Outbox relay lab](../examples/labs/outbox-relay/README.md): relay là workflow ứng dụng, không phải queue API tự bảo đảm atomicity.
+- Labs thực hành liên quan: [HTTP idempotency](../examples/labs/api-idempotency/README.md), [Eloquent query performance](../examples/labs/eloquent-query-performance/README.md), [cache stampede](../examples/labs/cache-stampede/README.md).
+- Security/storage/deploy labs: [webhook verification](../examples/labs/webhook-security/README.md), [private upload/download](../examples/labs/secure-file-uploads/README.md), [zero-downtime schema rollout](../examples/labs/zero-downtime-migration/README.md).
+- [Laravel version matrix](../docs/VERSION_MATRIX.md) · [Official references](../docs/REFERENCES.md)
