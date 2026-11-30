@@ -30,6 +30,12 @@
 | 24 | [API representation và contract evolution](24-api-representation-and-contracts/README.md) | Resources, JSON:API, sparse fields, versioning và error contract |
 | 25 | [First-party auth và frontend adapters](25-first-party-auth-and-frontend/README.md) | Fortify, Passport, Folio, Inertia, Livewire và lifecycle |
 | 26 | [Advanced database access](26-advanced-database-access/README.md) | Raw SQL, multiple connections, replica lag và read models |
+| 27 | [Configuration, secrets và environments](27-configuration-secrets-environments/README.md) | Config cache, worker reload, rotation và release compatibility |
+| 28 | [Performance, capacity và evidence](28-performance-capacity-evidence/README.md) | Profiling, telemetry, SLO, worker/memory và capacity model |
+| 29 | [Data lifecycle và maintenance](29-data-lifecycle-maintenance/README.md) | Retention, pruning, archive, orphan cleanup và legal hold |
+| 30 | [Upgrade compatibility và framework versions](30-upgrade-compatibility/README.md) | Version matrix, deprecation, old payload và rolling upgrade |
+| 31 | [Security threat modeling và abuse control](31-security-threat-modeling/README.md) | Threat model, IDOR, replay, SSRF, exhaustion và recovery |
+| 32 | [Application bootstrap và starter kits](32-application-bootstrap-starter-kits/README.md) | Composition root, providers, middleware, auth UI và cache artifacts |
 
 ## Examples theo chủ đề
 

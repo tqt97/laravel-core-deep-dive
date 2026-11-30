@@ -4,9 +4,9 @@
 
 - Tái cấu trúc thư viện thực hành: bỏ `examples/labs/`, đưa 14 scenario lên trực tiếp dưới `examples/` và sửa toàn bộ liên kết nội bộ.
 - Thêm `docs/CONTENT_ARCHITECTURE.md`, chuẩn hóa glossary Topic/API catalog/Example scenario/Seam và bổ sung bản đồ học theo năng lực.
-- Mở rộng curriculum lên 26 topics với auth, queues/realtime, filesystem/communication, console/observability, HTTP state, Redis/rate limiting, extensibility, release engineering, tooling, search, external resilience, API contracts, first-party adapters và advanced database access.
-- Mở rộng API catalog lên 60 bài, thêm HTTP state/responses, Redis/rate limiting, frontend/extensibility, CLI Prompts, local tooling, search, external resilience, API representations, first-party auth/frontend và advanced database; kiểm tra 0 liên kết Markdown nội bộ bị thiếu.
-- Thêm coverage matrix và 10 scenario mới: HTTP state contract, Redis/rate limiting, package Testbench, rolling deploy, search consistency, browser contracts, external service resilience, API representation, first-party auth/frontend và multiple connections.
+- Mở rộng curriculum lên 32 topics với auth, queues/realtime, filesystem/communication, console/observability, HTTP state, Redis/rate limiting, extensibility, release engineering, tooling, search, external resilience, API contracts, first-party adapters, advanced database, config/secrets, capacity, data lifecycle, upgrade compatibility, security threat modeling và application bootstrap.
+- Mở rộng API catalog lên 66 bài, thêm upgrade compatibility, threat modeling/abuse controls và bootstrap/starter kit boundaries; kiểm tra 0 liên kết Markdown nội bộ bị thiếu.
+- Thêm coverage matrix và 16 scenario mới, gồm upgrade compatibility, abuse control và starter-kit bootstrap.
 
 ## [0.75.0] - 2026-11-29
 

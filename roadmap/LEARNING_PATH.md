@@ -37,6 +37,12 @@ Sau 12 giai đoạn, không nên học mọi package theo một hàng dọc. Ch�
 | Public API design | [API representation](../topics/24-api-representation-and-contracts/README.md) | [API representation contract](../examples/api-representation-contract/README.md), Resources/JSON:API |
 | Package-driven apps | [First-party auth/frontend](../topics/25-first-party-auth-and-frontend/README.md) | [auth/frontend example](../examples/first-party-auth-frontend/README.md), Fortify/Passport/Folio adapters |
 | Data platform | [Advanced database](../topics/26-advanced-database-access/README.md) | [multiple connections](../examples/multi-connection-read-model/README.md), EXPLAIN/read model/reconciliation |
+| Release configuration | [Configuration/secrets](../topics/27-configuration-secrets-environments/README.md) | [config cache deploy](../examples/config-cache-deploy/README.md), worker reload và rotation |
+| Performance engineering | [Performance/capacity](../topics/28-performance-capacity-evidence/README.md) | [capacity baseline](../examples/capacity-baseline/README.md), query/queue/provider evidence |
+| Data operations | [Data lifecycle](../topics/29-data-lifecycle-maintenance/README.md) | [retention/pruning](../examples/data-retention-pruning/README.md), archive/orphan/recovery |
+| Upgrade work | [Upgrade compatibility](../topics/30-upgrade-compatibility/README.md) | [upgrade example](../examples/upgrade-compatibility/README.md), old payload/cache/schema matrix |
+| Security review | [Threat modeling](../topics/31-security-threat-modeling/README.md) | [abuse control](../examples/abuse-control/README.md), negative cases and recovery |
+| App composition | [Bootstrap/starter kits](../topics/32-application-bootstrap-starter-kits/README.md) | [starter-kit bootstrap](../examples/starter-kit-bootstrap/README.md), provider/middleware/cache inventory |
 
 ## Gợi ý lịch 8 tuần (khoảng 2h/ngày)
 

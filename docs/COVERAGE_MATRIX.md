@@ -26,6 +26,12 @@
 | API representations/contracts | 24 | 17 | api-representation-contract | Bổ sung trong đợt này |
 | First-party auth/frontend adapters | 25 | 18 | first-party-auth-frontend | Bổ sung package lifecycle |
 | Advanced database access | 26 | 19 | multi-connection-read-model | Bổ sung trong đợt này |
+| Configuration/secrets | 27 | 20 | config-cache-deploy | Bổ sung release/config lifecycle |
+| Performance/capacity | 28 | 21 | capacity-baseline | Bổ sung evidence model |
+| Data lifecycle/maintenance | 29 | 22 | data-retention-pruning | Bổ sung retention/prune protocol |
+| Upgrade compatibility | 30 | 23 | upgrade-compatibility | Bổ sung trong đợt này |
+| Security threat modeling | 31 | 24 | abuse-control | Bổ sung abuse/negative matrix |
+| Application bootstrap/starter kits | 32 | 25 | starter-kit-bootstrap | Bổ sung composition root |
 
 ## Quy ước đọc trạng thái
 
