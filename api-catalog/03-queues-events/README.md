@@ -14,7 +14,7 @@ Nhóm API cho công việc bất đồng bộ, điều phối cache, phát sự 
 
 1. Đọc [Queue và cache](queues-and-cache.md) để chọn retry, timeout, lock và retention phù hợp.
 2. Dùng [Events/Notifications/Mail](events-notifications-mail.md) cho side effect; dùng [Broadcasting](broadcasting-and-realtime.md) như tín hiệu realtime cho client.
-3. Với cập nhật cần bền vững giữa DB và broker, tham khảo [transactional outbox lab](../../examples/labs/outbox-relay/README.md); với retry an toàn từ client, xem [idempotency lab](../../examples/labs/api-idempotency/README.md).
+3. Với cập nhật cần bền vững giữa DB và broker, tham khảo [transactional outbox lab](../../examples/outbox-relay/README.md); với retry an toàn từ client, xem [idempotency lab](../../examples/api-idempotency/README.md).
 
 > Unique job hoặc cache lock không tự đảm bảo exactly-once. Thiết kế handler idempotent, đặt `timeout` thấp hơn broker visibility/`retry_after`, và theo dõi backlog, failed jobs, dead-letter cùng thời gian xử lý.
 

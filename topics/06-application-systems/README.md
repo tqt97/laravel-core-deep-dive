@@ -88,7 +88,7 @@ Laravel có API để định tuyến, giới hạn retry, timeout, debounce và
 
 ## Filesystem và mail
 
-Storage facade trừu tượng disk local/cloud. Validate kích thước/MIME/nội dung upload; tên file do server tạo; private disk mặc định cho dữ liệu riêng; URL tạm thời có hạn sử dụng và không thay authorization ở mọi bước. Stream file lớn thay vì tải toàn bộ vào RAM. Xóa file và ghi DB là hai hệ thống riêng: cần cleanup/retry/orphan policy. Xem [secure file upload lab](../../examples/labs/secure-file-uploads/README.md) cho quarantine/scan/download.
+Storage facade trừu tượng disk local/cloud. Validate kích thước/MIME/nội dung upload; tên file do server tạo; private disk mặc định cho dữ liệu riêng; URL tạm thời có hạn sử dụng và không thay authorization ở mọi bước. Stream file lớn thay vì tải toàn bộ vào RAM. Xóa file và ghi DB là hai hệ thống riêng: cần cleanup/retry/orphan policy. Xem [secure file upload lab](../../examples/secure-file-uploads/README.md) cho quarantine/scan/download.
 
 Mail có thể gửi đồng bộ hoặc queue. Render/validate dữ liệu trước khi xếp job; không gửi trước khi giao dịch chứa dữ liệu liên quan commit. Không log toàn bộ nội dung mail, token reset hoặc dữ liệu cá nhân. Sandbox/fake mail trong test; production cần provider credentials, retry/quota và bounce/delivery observability.
 
@@ -131,7 +131,7 @@ Các symbol là điểm vào, không khẳng định toàn bộ call graph hoặ
 
 ## Lab
 
-[Queue sau commit, job idempotent và kiểm soát lỗi](../../examples/labs/production-systems/README.md) thực hành queued job có `ShouldBeUnique`, retry, failed job và test fake; hướng dẫn so sánh dispatch trước/sau commit. Lab không cấu hình hạ tầng production.
+[Queue sau commit, job idempotent và kiểm soát lỗi](../../examples/production-systems/README.md) thực hành queued job có `ShouldBeUnique`, retry, failed job và test fake; hướng dẫn so sánh dispatch trước/sau commit. Lab không cấu hình hạ tầng production.
 
 ## Tự kiểm tra
 

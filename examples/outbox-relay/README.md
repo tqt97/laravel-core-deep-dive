@@ -310,7 +310,7 @@ Trước khi chạy, chuẩn bị order fixture, queue worker và dashboard/quer
 
 ### Tài liệu liên quan
 
-- [Reliable workflows](../../../topics/10-reliable-workflows/README.md) giải thích failure matrix, inbox, ordering, lease/fencing và saga.
+- [Reliable workflows](../../topics/10-reliable-workflows/README.md) giải thích failure matrix, inbox, ordering, lease/fencing và saga.
 - [Database concurrency lab](../database-concurrency/README.md) thực hành transaction/row lock.
-- [Queue và cache API](../../../api-catalog/03-queues-events/queues-and-cache.md) và [Database query API](../../../api-catalog/01-eloquent-database/eloquent-query-and-write.md).
+- [Queue và cache API](../../api-catalog/03-queues-events/queues-and-cache.md) và [Database query API](../../api-catalog/01-eloquent-database/eloquent-query-and-write.md).
 - [Laravel database transactions và locks](https://laravel.com/docs/13.x/database) · [Query Builder pessimistic locking](https://laravel.com/docs/13.x/queries#pessimistic-locking) · [Jobs and database transactions](https://laravel.com/docs/13.x/queues#jobs-and-database-transactions).

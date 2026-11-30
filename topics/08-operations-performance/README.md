@@ -94,7 +94,7 @@ Tách readiness (đủ điều kiện nhận traffic) khỏi liveness (process c
 
 ## Lab
 
-Thực hành queue retry, idempotent handler và after-commit trong [production systems lab](../../examples/labs/production-systems/README.md). Thực hành DB contention tại [database concurrency lab](../../examples/labs/database-concurrency/README.md). Ghi baseline/đo lại trong tài liệu của môi trường thật; repo này không có runtime benchmark.
+Thực hành queue retry, idempotent handler và after-commit trong [production systems lab](../../examples/production-systems/README.md). Thực hành DB contention tại [database concurrency lab](../../examples/database-concurrency/README.md). Ghi baseline/đo lại trong tài liệu của môi trường thật; repo này không có runtime benchmark.
 
 ## Bản đồ mã nguồn và tài liệu Laravel 13
 

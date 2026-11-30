@@ -18,7 +18,7 @@ Nhóm bài tra cứu API về truy vấn, ghi dữ liệu, quan hệ Eloquent, c
 
 1. Bắt đầu với [truy vấn và ghi](eloquent-query-and-write.md), sau đó học [quan hệ](eloquent-relationships-and-state.md) và [casts/scopes](eloquent-casts-scopes-and-hooks.md).
 2. Với dữ liệu lớn, đọc [collections/streaming](collections-and-streaming.md) cùng [pagination](pagination-and-query-navigation.md); chọn theo memory, query count và thứ tự cần đảm bảo.
-3. Trước thay đổi database, xem [schema/migrations](schema-migrations-and-database-introspection.md) và thực hành [lab zero-downtime migration](../../examples/labs/zero-downtime-migration/README.md).
+3. Trước thay đổi database, xem [schema/migrations](schema-migrations-and-database-introspection.md) và thực hành [lab zero-downtime migration](../../examples/zero-downtime-migration/README.md).
 4. Khi response/file/query cần quan sát, tra [resources và observability](resources-filesystem-and-db-observability.md).
 
 > API và hiệu năng phụ thuộc database driver, schema/index, phiên bản PHP/Laravel và topology read/write. Kiểm tra `composer.lock` và chạy phép đo trên engine mục tiêu trước khi áp dụng.

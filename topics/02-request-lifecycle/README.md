@@ -164,7 +164,7 @@ Phân biệt **bootstrap state** (route/config/provider, thường dùng chung) 
 
 ## Bài thực hành và câu hỏi
 
-Làm theo [lab trace lifecycle](../../examples/labs/request-lifecycle/README.md): ghi timestamp ở entry, middleware trước/sau `$next`, controller và termination; đối chiếu response thường, response sớm và exception. Lab đưa ra các bước cùng expected observations nhưng chưa được thực thi trong checkout.
+Làm theo [example trace lifecycle](../../examples/request-lifecycle/README.md): ghi timestamp ở entry, middleware trước/sau `$next`, controller và termination; đối chiếu response thường, response sớm và exception. Lab đưa ra các bước cùng expected observations nhưng chưa được thực thi trong checkout.
 
 1. Vì sao `register()` của provider nên khai báo binding thay vì query database?
 2. Nếu middleware không gọi `$next`, route/controller có chạy không? Response được gửi theo nhánh nào?

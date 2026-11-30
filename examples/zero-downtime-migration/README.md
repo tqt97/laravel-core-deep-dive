@@ -127,5 +127,5 @@ Schema::table('users', function (Blueprint $table): void {
 
 ### Tài liệu liên quan
 
-- [Database/Eloquent](../../../topics/05-database-eloquent/README.md) · [Operations/deploy](../../../topics/08-operations-performance/README.md) · [Reliable workflows](../../../topics/10-reliable-workflows/README.md).
-- [Schema/migrations API](../../../api-catalog/01-eloquent-database/schema-migrations-and-database-introspection.md) · [Laravel migration docs](https://laravel.com/docs/13.x/migrations) · [Laravel deployment](https://laravel.com/docs/13.x/deployment).
+- [Database/Eloquent](../../topics/05-database-eloquent/README.md) · [Operations/deploy](../../topics/08-operations-performance/README.md) · [Reliable workflows](../../topics/10-reliable-workflows/README.md).
+- [Schema/migrations API](../../api-catalog/01-eloquent-database/schema-migrations-and-database-introspection.md) · [Laravel migration docs](https://laravel.com/docs/13.x/migrations) · [Laravel deployment](https://laravel.com/docs/13.x/deployment).

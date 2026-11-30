@@ -123,7 +123,7 @@ Read replica có thể trễ sau commit; vì vậy user vừa cập nhật dữ 
 
 ## Migrations và an toàn rollout
 
-Schema migration là thay đổi production behavior, không chỉ là DDL. Dùng expand → deploy code tương thích hai schema → backfill theo lô → chuyển read/write → contract ở release sau. Đánh giá lock duration, replication, rollback và tương thích giữa request/worker của hai bản deploy. Thực hành rollout nhiều release trong [zero-downtime migration lab](../../examples/labs/zero-downtime-migration/README.md).
+Schema migration là thay đổi production behavior, không chỉ là DDL. Dùng expand → deploy code tương thích hai schema → backfill theo lô → chuyển read/write → contract ở release sau. Đánh giá lock duration, replication, rollback và tương thích giữa request/worker của hai bản deploy. Thực hành rollout nhiều release trong [zero-downtime migration lab](../../examples/zero-downtime-migration/README.md).
 
 Thuật toán DDL có thể giữ lock hoặc thất bại tùy engine/version; migration phải được thử trên schema gần production. Laravel Schema Builder không làm cho DDL portable hay online mặc định. Xem [Schema/Migrations catalog](../../api-catalog/01-eloquent-database/schema-migrations-and-database-introspection.md) để tra option theo driver.
 
@@ -155,7 +155,7 @@ Source map là điểm tra cứu, không phải bằng chứng đã kiểm tra m
 
 ## Lab
 
-[Đặt đơn và giữ tồn kho trên MySQL](../../examples/labs/database-concurrency/README.md) tạo migration, action có transaction/row lock, feature tests cho commit/rollback và kế hoạch kiểm tra cạnh tranh trên hai connection. SQLite có thể dùng cho flow CRUD cơ bản nhưng không chứng minh semantics row locking MySQL.
+[Đặt đơn và giữ tồn kho trên MySQL](../../examples/database-concurrency/README.md) tạo migration, action có transaction/row lock, feature tests cho commit/rollback và kế hoạch kiểm tra cạnh tranh trên hai connection. SQLite có thể dùng cho flow CRUD cơ bản nhưng không chứng minh semantics row locking MySQL.
 
 ## Lỗi thường gặp và cách gỡ lỗi
 

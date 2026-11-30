@@ -80,7 +80,7 @@ Class và ranh giới method có thể thay đổi. Dùng `vendor/laravel/framew
 
 ## Bài thực hành
 
-[Lab middleware, model binding và ánh xạ exception thành response](../../examples/labs/routing-exception/README.md) có request ID để trace, route binding model, tình huống 404/422/403 và ví dụ kiểm thử tích hợp.
+[Lab middleware, model binding và ánh xạ exception thành response](../../examples/routing-exception/README.md) có request ID để trace, route binding model, tình huống 404/422/403 và ví dụ kiểm thử tích hợp.
 
 ## Danh sách gỡ lỗi
 

@@ -176,6 +176,6 @@ Index đầu có thể không tối ưu filter `published_at IS NOT NULL` cho m�
 
 ### Tài liệu liên quan
 
-- [Database/Eloquent topic](../../../topics/05-database-eloquent/README.md) · [Testing strategy](../../../topics/09-testing-strategy/README.md).
-- [Eloquent relationships](../../../api-catalog/01-eloquent-database/eloquent-relationships-and-state.md) · [Collections/streaming](../../../api-catalog/01-eloquent-database/collections-and-streaming.md) · [Pagination](../../../api-catalog/01-eloquent-database/pagination-and-query-navigation.md).
+- [Database/Eloquent topic](../../topics/05-database-eloquent/README.md) · [Testing strategy](../../topics/09-testing-strategy/README.md).
+- [Eloquent relationships](../../api-catalog/01-eloquent-database/eloquent-relationships-and-state.md) · [Collections/streaming](../../api-catalog/01-eloquent-database/collections-and-streaming.md) · [Pagination](../../api-catalog/01-eloquent-database/pagination-and-query-navigation.md).
 - [Laravel Eloquent eager loading](https://laravel.com/docs/13.x/eloquent-relationships#eager-loading) · [Relationship aggregates](https://laravel.com/docs/13.x/eloquent-relationships#aggregating-related-models).

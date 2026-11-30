@@ -5,8 +5,8 @@ Hai khu vực cùng nói về Laravel nhưng trả lời hai câu hỏi khác nh
 | Khu vực | Câu hỏi chính | Nội dung chuẩn | Không biến thành |
 | --- | --- | --- | --- |
 | `topics/` | Vì sao hệ thống cần cơ chế này, luồng nào xảy ra, invariant/failure nào phải bảo vệ? | 12 bài mô hình/kiến trúc, thứ tự xử lý, transaction/trust boundary, trade-off, cách đọc source, bài tập và bằng chứng cần thu | Danh sách method, chữ ký đầy đủ, bảng tra API theo phiên bản |
-| `api-catalog/` | API nào làm việc này, gọi trên object nào, input/output và giới hạn ra sao? | 38 bài tra cứu, semantics từng API, ví dụ nhỏ, shorthand, so sánh API gần nghĩa, version/driver/package caveat và link reference | Bài kiến trúc tổng quát hoặc bản sao nguyên chương của topic |
-| `examples/labs/` | Làm thế nào dựng và quan sát một kịch bản cụ thể? | 14 lab, mã/runbook, fixtures, lệnh, expected observations, giới hạn kiểm chứng và dependency thực tế | Tài liệu tra cứu API thay cho reference |
+| `api-catalog/` | API nào làm việc này, gọi trên object nào, input/output và giới hạn ra sao? | 42 bài tra cứu, semantics từng API, ví dụ nhỏ, shorthand, so sánh API gần nghĩa, version/driver/package caveat và link reference | Bài kiến trúc tổng quát hoặc bản sao nguyên chương của topic |
+| `examples/` | Làm thế nào dựng và quan sát một kịch bản cụ thể? | 14 lab, mã/runbook, fixtures, lệnh, expected observations, giới hạn kiểm chứng và dependency thực tế | Tài liệu tra cứu API thay cho reference |
 
 ## Quy tắc duy trì
 
@@ -31,15 +31,15 @@ Hai khu vực cùng nói về Laravel nhưng trả lời hai câu hỏi khác nh
 | Framework 13 additions | [API Catalog 07 index](../api-catalog/07-laravel-13-additions/README.md) | Dẫn về catalog subsystem để đọc caveat đầy đủ |
 | Container và helper APIs | [API Catalog 08 index](../api-catalog/08-core-runtime-apis/README.md) | [Topic Patterns/Architecture](../topics/07-patterns-architecture/README.md) giải thích vai trò trong thiết kế |
 | Tenant identity/isolation xuyên nhiều subsystem | [Topic Multi-tenancy](../topics/12-tenant-isolation/README.md) | API cụ thể tra ở auth, Eloquent, container, queue, cache và filesystem catalog |
-| Outbox/inbox delivery và crash recovery | [Topic Reliable Workflows](../topics/10-reliable-workflows/README.md) | [Outbox relay lab](../examples/labs/outbox-relay/README.md) triển khai claim/retry/idempotency trên DB và queue mục tiêu |
-| API command retry và response replay | [Topic API boundaries](../topics/11-api-boundaries/README.md) | [HTTP idempotency lab](../examples/labs/api-idempotency/README.md) mô phỏng unique-key race và payload mismatch |
-| Query performance trong Eloquent | [Topic Database/Eloquent](../topics/05-database-eloquent/README.md) | [Query performance lab](../examples/labs/eloquent-query-performance/README.md) đo N+1, query plan và index |
-| Cache stampede và stale data | [Topic Application Systems](../topics/06-application-systems/README.md) | [Cache lab](../examples/labs/cache-stampede/README.md) so sánh `remember`, atomic lock và `flexible` |
-| Webhook authentication/replay/delivery | [Topic API boundaries](../topics/11-api-boundaries/README.md) | [Webhook security lab](../examples/labs/webhook-security/README.md) ký raw body, inbox dedupe và persist outbox intent |
-| File upload/storage/download authorization | [Topic Application Systems](../topics/06-application-systems/README.md) | [Secure upload lab](../examples/labs/secure-file-uploads/README.md) thực hành quarantine, scan state và private download |
-| Schema rollout qua request/worker versions | [Topic Operations](../topics/08-operations-performance/README.md) | [Zero-downtime migration lab](../examples/labs/zero-downtime-migration/README.md) thực hành expand/backfill/contract |
+| Outbox/inbox delivery và crash recovery | [Topic Reliable Workflows](../topics/10-reliable-workflows/README.md) | [Outbox relay lab](../examples/outbox-relay/README.md) triển khai claim/retry/idempotency trên DB và queue mục tiêu |
+| API command retry và response replay | [Topic API boundaries](../topics/11-api-boundaries/README.md) | [HTTP idempotency lab](../examples/api-idempotency/README.md) mô phỏng unique-key race và payload mismatch |
+| Query performance trong Eloquent | [Topic Database/Eloquent](../topics/05-database-eloquent/README.md) | [Query performance lab](../examples/eloquent-query-performance/README.md) đo N+1, query plan và index |
+| Cache stampede và stale data | [Topic Application Systems](../topics/06-application-systems/README.md) | [Cache lab](../examples/cache-stampede/README.md) so sánh `remember`, atomic lock và `flexible` |
+| Webhook authentication/replay/delivery | [Topic API boundaries](../topics/11-api-boundaries/README.md) | [Webhook security lab](../examples/webhook-security/README.md) ký raw body, inbox dedupe và persist outbox intent |
+| File upload/storage/download authorization | [Topic Application Systems](../topics/06-application-systems/README.md) | [Secure upload lab](../examples/secure-file-uploads/README.md) thực hành quarantine, scan state và private download |
+| Schema rollout qua request/worker versions | [Topic Operations](../topics/08-operations-performance/README.md) | [Zero-downtime migration lab](../examples/zero-downtime-migration/README.md) thực hành expand/backfill/contract |
 | API test assertion cụ thể | [API Catalog Testing](../api-catalog/05-runtime-operations/artisan-testing-and-concurrency.md) | [Topic Testing Strategy](../topics/09-testing-strategy/README.md) chọn evidence/test boundary |
-| Chọn lab theo kỹ năng/dependency | [Labs index](../examples/labs/README.md) | Mỗi lab dẫn ngược tới topic kiến trúc và catalog API liên quan |
+| Chọn lab theo kỹ năng/dependency | [Examples index](../examples/README.md) | Mỗi lab dẫn ngược tới topic kiến trúc và catalog API liên quan |
 
 ## Dấu hiệu nội dung bắt đầu trùng
 

@@ -214,5 +214,5 @@ Kỳ vọng: request hợp lệ tạo đúng một inbox + outbox và trả 202;
 
 ### Tài liệu liên quan
 
-- [HTTP/API boundaries](../../../topics/11-api-boundaries/README.md) · [Reliable workflows](../../../topics/10-reliable-workflows/README.md) · [Outbox relay lab](../outbox-relay/README.md).
+- [HTTP/API boundaries](../../topics/11-api-boundaries/README.md) · [Reliable workflows](../../topics/10-reliable-workflows/README.md) · [Outbox relay lab](../outbox-relay/README.md).
 - [Laravel HTTP requests](https://laravel.com/docs/13.x/requests) · [Laravel validation](https://laravel.com/docs/13.x/validation) · [Laravel database transactions](https://laravel.com/docs/13.x/database#database-transactions).

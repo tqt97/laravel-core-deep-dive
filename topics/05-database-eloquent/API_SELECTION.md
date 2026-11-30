@@ -59,4 +59,4 @@ flowchart TD
 
 Các lựa chọn method (`firstOrCreate`, `createOrFirst`, `upsert`, `saveOrIgnore`), lifecycle Eloquent và semantics từng driver có so sánh riêng trong [API Catalog](../../api-catalog/01-eloquent-database/eloquent-query-and-write.md).
 
-Để thực hành với MySQL/InnoDB và hai connection độc lập, xem [lab giữ tồn kho](../../examples/labs/database-concurrency/README.md). Test SQLite hoặc hai request tuần tự không chứng minh row-lock behavior.
+Để thực hành với MySQL/InnoDB và hai connection độc lập, xem [lab giữ tồn kho](../../examples/database-concurrency/README.md). Test SQLite hoặc hai request tuần tự không chứng minh row-lock behavior.

@@ -1,10 +1,18 @@
-# Thư viện labs Laravel
+# Thư viện examples Laravel
 
-Labs là hướng dẫn thực hành gắn vào ứng dụng Laravel mới, không phải package độc lập. Mỗi bài nêu phiên bản, dependency, setup, đoạn mã theo file, cách quan sát kết quả và giới hạn. Mọi kết luận phụ thuộc database/cache/queue phải xác minh trên driver mục tiêu.
+Examples là các kịch bản thực hành gắn vào ứng dụng Laravel mới, không phải package độc lập. Tên thư mục mô tả năng lực cần luyện; mỗi bài nêu phiên bản, dependency, setup, đoạn mã theo file, cách quan sát kết quả và giới hạn. Mọi kết luận phụ thuộc database/cache/queue phải xác minh trên driver mục tiêu.
 
-## Chọn lab theo mục tiêu
+## Cách đọc một example
 
-| Mục tiêu | Lab | Mức / môi trường chính |
+1. Đọc mục tiêu và invariant trước khi copy code.
+2. Dựng baseline có lỗi hoặc có rủi ro để thấy vấn đề thật.
+3. Áp dụng thay đổi tối thiểu, rồi quan sát HTTP, SQL, queue hoặc cache.
+4. Chạy failure cases và ghi rõ bằng chứng là static, fake, integration hay runtime thật.
+5. Link ngược về topic để hiểu cơ chế và API catalog để tra semantics; example không thay thế hai nguồn đó.
+
+## Chọn example theo mục tiêu
+
+| Mục tiêu | Example | Mức / môi trường chính |
 | --- | --- | --- |
 | Trace HTTP lifecycle và middleware unwind | [Request lifecycle](request-lifecycle/README.md) | Cơ bản · Laravel app |
 | Thay implementation qua container/provider | [Container/provider](container-provider/README.md) | Trung cấp · Laravel app |

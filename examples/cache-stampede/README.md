@@ -152,5 +152,5 @@ Trong Framework 13.44.1, `flexible` dùng cache lock cho deferred refresh và so
 
 ### Tài liệu liên quan
 
-- [Cache consistency](../../../topics/06-application-systems/README.md) · [Queue/retry](../../../api-catalog/03-queues-events/queues-and-cache.md) · [Reliable workflows](../../../topics/10-reliable-workflows/README.md).
+- [Cache consistency](../../topics/06-application-systems/README.md) · [Queue/retry](../../api-catalog/03-queues-events/queues-and-cache.md) · [Reliable workflows](../../topics/10-reliable-workflows/README.md).
 - [Laravel Cache: stale-while-revalidate](https://laravel.com/docs/13.x/cache#stale-while-revalidate) · [Atomic locks](https://laravel.com/docs/13.x/cache#atomic-locks).

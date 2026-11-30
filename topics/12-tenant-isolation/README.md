@@ -301,7 +301,7 @@ Chạy test query authorization trên DB engine thật. Test tuần tự ở m�
 
 ## Liên kết học và API
 
-- Lab từng bước: [Tenant isolation với Laravel](../../examples/labs/tenant-isolation/README.md).
+- Lab từng bước: [Tenant isolation với Laravel](../../examples/tenant-isolation/README.md).
 - [API boundaries](../11-api-boundaries/README.md): authn/authz, validation và serialization contract.
 - [Database/Eloquent](../05-database-eloquent/README.md): transaction, constraints, locking và query shape.
 - [Workflow tin cậy](../10-reliable-workflows/README.md): queue/outbox/idempotency khi tenant-aware.

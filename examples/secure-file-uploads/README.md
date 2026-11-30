@@ -200,6 +200,6 @@ Tạo policy kiểm tra owner/tenant ACL; không dựa vào UUID khó đoán. Kh
 
 ### Tài liệu liên quan
 
-- [Application systems](../../../topics/06-application-systems/README.md) về storage lifecycle · [API boundaries](../../../topics/11-api-boundaries/README.md) về authorization/serialization.
-- [File upload API](../../../api-catalog/01-eloquent-database/resources-filesystem-and-db-observability.md) · [Validation](../../../api-catalog/02-http-security/validation-and-requests.md) · [Outbox relay](../outbox-relay/README.md).
+- [Application systems](../../topics/06-application-systems/README.md) về storage lifecycle · [API boundaries](../../topics/11-api-boundaries/README.md) về authorization/serialization.
+- [File upload API](../../api-catalog/01-eloquent-database/resources-filesystem-and-db-observability.md) · [Validation](../../api-catalog/02-http-security/validation-and-requests.md) · [Outbox relay](../outbox-relay/README.md).
 - [Laravel file storage](https://laravel.com/docs/13.x/filesystem#file-uploads) · [File validation](https://laravel.com/docs/13.x/validation#validating-files) · [Temporary URLs](https://laravel.com/docs/13.x/filesystem#temporary-urls).

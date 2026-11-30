@@ -233,6 +233,6 @@ Gửi lại chính xác request: status/body giữ nguyên, header replay chuy�
 
 ### Tài liệu liên quan
 
-- [Reliable workflows](../../../topics/10-reliable-workflows/README.md) phân biệt command idempotency, event dedupe và provider idempotency.
-- [Validation API](../../../api-catalog/02-http-security/validation-and-requests.md) · [Sanctum/Passport](../../../api-catalog/02-http-security/api-authentication-tokens-jwt-and-passport.md) · [Eloquent create-if-absent](../../../api-catalog/01-eloquent-database/eloquent-query-and-write.md).
+- [Reliable workflows](../../topics/10-reliable-workflows/README.md) phân biệt command idempotency, event dedupe và provider idempotency.
+- [Validation API](../../api-catalog/02-http-security/validation-and-requests.md) · [Sanctum/Passport](../../api-catalog/02-http-security/api-authentication-tokens-jwt-and-passport.md) · [Eloquent create-if-absent](../../api-catalog/01-eloquent-database/eloquent-query-and-write.md).
 - [Laravel Eloquent: retrieving or creating](https://laravel.com/docs/13.x/eloquent#retrieving-or-creating-models) · [Laravel Sanctum](https://laravel.com/docs/13.x/sanctum).

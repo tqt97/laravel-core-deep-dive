@@ -180,7 +180,7 @@ Mỗi transition cần command/event ID, timeout, retry policy, idempotent handl
 - `Illuminate\Queue\Worker`, queue contracts và driver: reserve/ack/release/timeout.
 - `Illuminate\Bus\Dispatcher`: dispatch/job middleware/after-commit integration.
 - Ứng dụng: schema outbox/inbox, publisher/consumer, provider adapter và metrics là code nghiệp vụ, không phải feature hoàn chỉnh tự sinh từ Laravel.
-- Tiếp tục với [Database/Eloquent](../05-database-eloquent/README.md), [hệ thống ứng dụng](../06-application-systems/README.md), [lab concurrency](../../examples/labs/database-concurrency/README.md), [lab queue](../../examples/labs/production-systems/README.md) và [lab transactional outbox relay](../../examples/labs/outbox-relay/README.md).
+- Tiếp tục với [Database/Eloquent](../05-database-eloquent/README.md), [hệ thống ứng dụng](../06-application-systems/README.md), [example concurrency](../../examples/database-concurrency/README.md), [example queue](../../examples/production-systems/README.md) và [example transactional outbox relay](../../examples/outbox-relay/README.md).
 
 ## Câu hỏi tự kiểm tra
 

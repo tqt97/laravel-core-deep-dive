@@ -4,7 +4,7 @@
 
 ## Mục tiêu
 
-Tạo endpoint cho thành viên workspace quản lý project/task và chứng minh tenant A không thể đọc/ghi dữ liệu tenant B. Lab cố ý dùng shared schema để tập trung vào các lớp bảo vệ. Xem [topic Multi-tenancy](../../../topics/12-tenant-isolation/README.md) cho chọn tenancy model, cache/filesystem/queue/RLS và vận hành.
+Tạo endpoint cho thành viên workspace quản lý project/task và chứng minh tenant A không thể đọc/ghi dữ liệu tenant B. Lab cố ý dùng shared schema để tập trung vào các lớp bảo vệ. Xem [topic Multi-tenancy](../../topics/12-tenant-isolation/README.md) cho chọn tenancy model, cache/filesystem/queue/RLS và vận hành.
 
 ## Chuẩn bị ứng dụng
 
@@ -330,6 +330,6 @@ Nếu bật PostgreSQL RLS, làm thành extension riêng sau khi feature tests a
 
 ### Tài liệu liên quan
 
-- [Topic tenant isolation](../../../topics/12-tenant-isolation/README.md)
-- [Chiến lược kiểm thử](../../../topics/09-testing-strategy/README.md)
+- [Topic tenant isolation](../../topics/12-tenant-isolation/README.md)
+- [Chiến lược kiểm thử](../../topics/09-testing-strategy/README.md)
 - [Database concurrency lab](../database-concurrency/README.md)

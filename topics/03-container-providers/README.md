@@ -83,7 +83,7 @@ Source path là tên lớp/path dự kiến; so sánh với `vendor/laravel/fram
 
 ## Lab: thay adapter bằng fake
 
-Xem [lab container/provider](../../examples/labs/container-provider/README.md). Lab đăng ký interface, inject vào controller và thay adapter trong test; không cần gọi mạng.
+Xem [lab container/provider](../../examples/container-provider/README.md). Lab đăng ký interface, inject vào controller và thay adapter trong test; không cần gọi mạng.
 
 ## Lỗi thường gặp và cách gỡ lỗi
 

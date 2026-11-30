@@ -18,9 +18,9 @@ Nhóm API tại ranh giới HTTP: xác thực, authorization, validation, browse
 ## Chọn bài theo luồng
 
 1. Chọn danh tính client trong bài [API authentication](api-authentication-tokens-jwt-and-passport.md), rồi thiết kế quyền bằng [Authorization](authorization-and-routing.md).
-2. Ràng buộc input trong [Validation](validation-and-requests.md); với file riêng tư, xem [lab secure upload](../../examples/labs/secure-file-uploads/README.md).
+2. Ràng buộc input trong [Validation](validation-and-requests.md); với file riêng tư, xem [example secure upload](../../examples/secure-file-uploads/README.md).
 3. Với browser, đọc [CSRF/CORS](csrf-cors-and-browser-boundaries.md) và [CSP/headers](security-headers-and-csp.md).
-4. Với tích hợp ngoài, đọc [HTTP Client](http-client-and-responses.md), [exception contract](exception-reporting-and-rendering.md) và [lab webhook security](../../examples/labs/webhook-security/README.md).
+4. Với tích hợp ngoài, đọc [HTTP Client](http-client-and-responses.md), [exception contract](exception-reporting-and-rendering.md) và [lab webhook security](../../examples/webhook-security/README.md).
 
 > Không xem CORS, UUID khó đoán, IP allowlist hay JWT như authorization thay thế. Xác minh cấu hình proxy, cookie domain/SameSite, token storage và package version của ứng dụng.
 

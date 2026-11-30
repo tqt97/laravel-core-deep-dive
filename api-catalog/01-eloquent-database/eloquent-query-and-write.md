@@ -452,7 +452,7 @@ DB::transaction(function () use ($productId, $quantity) {
 }, attempts: 3);
 ```
 
-Retry có thể chạy closure nhiều lần. Giữ side effects ngoài transaction hoặc đưa qua outbox/idempotent consumer. Xem [database concurrency lab](../../examples/labs/database-concurrency/README.md).
+Retry có thể chạy closure nhiều lần. Giữ side effects ngoài transaction hoặc đưa qua outbox/idempotent consumer. Xem [database concurrency lab](../../examples/database-concurrency/README.md).
 
 Đừng nhầm hai dạng `increment`: gọi trên instance đã hydrate phát `updating` và `updated`, còn gọi trên Builder thực thi bulk update và bỏ qua model events. Nếu observer là nơi ghi audit hoặc đồng bộ domain state, chọn instance operation hoặc phát một sự kiện nghiệp vụ rõ ràng; không dựa vào observer cho bulk SQL.
 

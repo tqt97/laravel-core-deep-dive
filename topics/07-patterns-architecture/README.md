@@ -136,7 +136,7 @@ Lần theo code và tests trong `vendor/laravel/framework` của patch ứng d�
 
 ## Lab
 
-[Strategy + container + Pipeline](../../examples/labs/architecture-patterns/README.md) xây resolver phí vận chuyển có hai implementation, compose bằng container tags, chạy validation và shipping calculation qua pipeline, kèm tests.
+[Strategy + container + Pipeline](../../examples/architecture-patterns/README.md) xây resolver phí vận chuyển có hai implementation, compose bằng container tags, chạy validation và shipping calculation qua pipeline, kèm tests.
 
 ## Tự kiểm tra
 

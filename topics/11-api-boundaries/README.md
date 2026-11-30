@@ -46,7 +46,7 @@ Nếu client cần specification JSON:API, chọn format đó có chủ đích v
 
 ## Error contract
 
-Lỗi HTTP cần ổn định và không làm rò stack trace/SQL/internal host. Định nghĩa response cho validation (thường 422 JSON), authentication, authorization, not-found, conflict/idempotency, rate limit, dependency unavailable và unexpected error. Dùng error code máy đọc được cùng request/correlation ID; message có thể localize nhưng không làm client phụ thuộc vào văn bản tự do. [HTTP idempotency lab](../../examples/labs/api-idempotency/README.md) thực hành retry command; [webhook security lab](../../examples/labs/webhook-security/README.md) tách trust của provider khỏi session auth.
+Lỗi HTTP cần ổn định và không làm rò stack trace/SQL/internal host. Định nghĩa response cho validation (thường 422 JSON), authentication, authorization, not-found, conflict/idempotency, rate limit, dependency unavailable và unexpected error. Dùng error code máy đọc được cùng request/correlation ID; message có thể localize nhưng không làm client phụ thuộc vào văn bản tự do. [HTTP idempotency lab](../../examples/api-idempotency/README.md) thực hành retry command; [webhook security lab](../../examples/webhook-security/README.md) tách trust của provider khỏi session auth.
 
 Một exception domain không nhất thiết tự biết HTTP status. Ánh xạ tại HTTP boundary/exception renderer; CLI/queue boundary có thể xử lý cùng lỗi bằng retry/fail khác. Không trả 200 cho lỗi nghiệp vụ rồi nhét error status vào body nếu API contract không quy định rõ.
 

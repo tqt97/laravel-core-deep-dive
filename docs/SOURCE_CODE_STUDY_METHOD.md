@@ -35,7 +35,7 @@ composer show laravel/framework
 
 Ghi thêm driver/version database, queue, cache, package liên quan và cấu hình ảnh hưởng. `composer.lock` là bằng chứng dependency của ứng dụng; docs `/13.x/` và branch source `13.x` là rolling, không nhất thiết trùng patch đã cài.
 
-Nếu câu hỏi là API/cú pháp, dùng [API Catalog](../api-catalog/README.md); nếu câu hỏi là invariant/failure giữa nhiều subsystem, dùng [topics](../topics/README.md); nếu cần dựng tình huống quan sát được, chọn [lab](../examples/labs/README.md). Không dùng một ví dụ lab trên SQLite/fake để suy ra lock, consistency hoặc delivery của engine/provider khác.
+Nếu câu hỏi là API/cú pháp, dùng [API Catalog](../api-catalog/README.md); nếu câu hỏi là invariant/failure giữa nhiều subsystem, dùng [topics](../topics/README.md); nếu cần dựng tình huống quan sát được, chọn [example](../examples/README.md). Không dùng một ví dụ example trên SQLite/fake để suy ra lock, consistency hoặc delivery của engine/provider khác.
 
 ## Lần theo pattern mà không đoán tên
 
