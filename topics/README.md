@@ -16,7 +16,21 @@
 | 10 | [Reliable workflows](10-reliable-workflows/README.md) | Idempotency, outbox/inbox, leases/fencing, ordering, retry budget và compensation |
 | 11 | [API boundaries](11-api-boundaries/README.md) | Authentication/authorization, validation, serialization, versioning và abuse control |
 | 12 | [Multi-tenant isolation](12-tenant-isolation/README.md) | Tenant identity/membership, schema constraints, context lifecycle, RLS và cross-tenant proof |
+| 13 | [Authentication và authorization](13-authentication-authorization/README.md) | Principal, guard, session/token, policy, impersonation và revocation |
+| 14 | [Queues, events và realtime](14-queues-events-realtime/README.md) | Delivery semantics, retry, ordering, broadcast và eventual consistency |
+| 15 | [Filesystem, mail và notifications](15-filesystem-mail-notifications/README.md) | File trust, delivery, privacy, channel routing và retry |
+| 16 | [Console, scheduling và observability](16-console-scheduling-observability/README.md) | Command, scheduler, process lifecycle, metrics, logs và health |
 
-## Labs theo chủ đề
+## Examples theo chủ đề
 
-Mở [thư viện labs](../examples/labs/README.md) để chọn theo mục tiêu và dependency. Labs nâng cao mới trải từ idempotency/query/cache tới webhook, file security và zero-downtime migration.
+Mở [thư viện examples](../examples/README.md) để chọn theo mục tiêu và dependency. Examples hiện trải từ idempotency/query/cache tới webhook, file security và zero-downtime migration.
+
+## Bản đồ học theo năng lực
+
+| Năng lực | Topics chính | Câu hỏi kiểm tra |
+| --- | --- | --- |
+| Framework runtime | 01–04 | Request đi qua những seam nào, dependency được resolve ở đâu? |
+| Data correctness | 05, 10, 12 | Invariant được bảo vệ bởi code, database hay protocol nào? |
+| Application capabilities | 06, 11 | Trust boundary nằm ở đâu giữa client, app và provider? |
+| Architecture | 07 | Abstraction này tạo leverage hay chỉ là pass-through? |
+| Production engineering | 08, 09 | Bằng chứng nào cho thấy hệ thống chịu được retry, load và failure? |

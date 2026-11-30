@@ -59,3 +59,7 @@
 | Tenant | Phạm vi dữ liệu/cấu hình của một khách hàng hoặc workspace trong ứng dụng multi-tenant; không đồng nghĩa với user hay domain name. |
 | Tenant isolation | Bảo đảm dữ liệu và side effect của một tenant không thể bị đọc/ghi bởi principal thuộc tenant khác. |
 | Row-Level Security (RLS) | Cơ chế database lọc/giới hạn row theo policy; defense-in-depth phụ thuộc role, transaction context và database engine. |
+| Topic | Bài học giải thích cơ chế, flow, invariant và trade-off của một năng lực Laravel; không phải bảng tra method. |
+| API catalog | Module tra cứu semantics, input/output, exception, side effect và caveat của API cụ thể. |
+| Example scenario | Bài thực hành dựng một tình huống có baseline, thay đổi, failure cases và bằng chứng quan sát được. |
+| Seam | Vị trí có interface cho phép thay đổi implementation mà không phải sửa mọi caller; cần phân biệt với abstraction chỉ truyền tiếp. |

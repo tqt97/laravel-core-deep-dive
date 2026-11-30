@@ -1,5 +1,12 @@
 # Lịch sử thay đổi
 
+## [Unreleased] - 2026-11-30
+
+- Tái cấu trúc thư viện thực hành: bỏ `examples/labs/`, đưa 14 scenario lên trực tiếp dưới `examples/` và sửa toàn bộ liên kết nội bộ.
+- Thêm `docs/CONTENT_ARCHITECTURE.md`, chuẩn hóa glossary Topic/API catalog/Example scenario/Seam và bổ sung bản đồ học theo năng lực.
+- Mở rộng curriculum lên 16 topics với auth, queues/realtime, filesystem/communication và console/observability.
+- Mở rộng API catalog lên 42 bài, thêm hai nhóm Storage/Communication và Testing/Developer Tools; kiểm tra 0 liên kết Markdown nội bộ bị thiếu.
+
 ## [0.75.0] - 2026-11-29
 
 - Review toàn repo tài liệu và ví dụ PHP; sửa backlog DEVELOPMENT_PLAN để bỏ việc mở rộng catalog đã hoàn tất và xác định rõ cần ứng dụng Laravel kiểm chứng riêng.

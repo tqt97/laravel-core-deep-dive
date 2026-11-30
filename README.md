@@ -16,17 +16,17 @@ Tài liệu học Laravel từ cơ chế nền tảng đến cách áp dụng tr
 
 1. Chọn mục tiêu trong [lộ trình học](roadmap/LEARNING_PATH.md).
 2. Đọc bài cơ chế tương ứng trong [12 topics](topics/README.md); topic trả lời “vì sao” và giải thích flow, invariant, trade-off.
-3. Thực hành tại [thư viện 14 labs](examples/labs/README.md) trong một ứng dụng Laravel đúng phiên bản/driver.
-4. Tra [38 bài API](api-catalog/README.md) khi cần method, shorthand, semantics hoặc khác biệt version/driver/package.
+3. Thực hành tại [thư viện 14 examples](examples/README.md) trong một ứng dụng Laravel đúng phiên bản/driver.
+4. Tra [42 bài API](api-catalog/README.md) khi cần method, shorthand, semantics hoặc khác biệt version/driver/package.
 5. Ghi lại giả thuyết, source path, quan sát và giới hạn chưa xác minh theo [quy trình đọc source](docs/SOURCE_CODE_STUDY_METHOD.md).
 
 ## Cấu trúc
 
 ```text
 roadmap/       lộ trình và kế hoạch theo giai đoạn
-topics/        12 chủ đề: cơ chế, kiến trúc, invariant, failure mode
-api-catalog/   38 bài tra API, chia thành 8 nhóm; có README cho từng nhóm
-examples/labs/ 14 lab thực hành theo mục tiêu, cấp độ và dependency
+topics/        các chủ đề: cơ chế, kiến trúc, invariant, failure mode
+api-catalog/   42 bài tra API, chia thành 10 nhóm; có README cho từng nhóm
+examples/      14 kịch bản thực hành thực hành theo mục tiêu, cấp độ và dependency
 docs/          phương pháp đọc source, glossary, nguồn, version và ranh giới nội dung
 ```
 
@@ -37,10 +37,11 @@ docs/          phương pháp đọc source, glossary, nguồn, version và ranh
 | Theo thứ tự và mức độ kiến thức | [Learning path](roadmap/LEARNING_PATH.md) |
 | Cơ chế framework, kiến trúc và failure model | [Topics index](topics/README.md) |
 | API, shorthand, ví dụ gọi hàm và caveat | [API Catalog](api-catalog/README.md) · [Quick reference](api-catalog/QUICK_REFERENCE.md) |
-| Bài thực hành có setup và bước quan sát | [Labs index](examples/labs/README.md) |
+| Bài thực hành có setup và bước quan sát | [Examples index](examples/README.md) |
 | Cách trace hành vi về framework source | [Source study method](docs/SOURCE_CODE_STUDY_METHOD.md) |
 | Định nghĩa thuật ngữ | [Glossary](docs/GLOSSARY.md) |
-| Chọn tài liệu chuẩn giữa topics/catalog/labs | [Content boundaries](docs/CONTENT_BOUNDARIES.md) |
+| Chọn tài liệu chuẩn giữa topics/catalog/examples | [Content boundaries](docs/CONTENT_BOUNDARIES.md) |
+| Hiểu kiến trúc và quy tắc mở rộng repo | [Content architecture](docs/CONTENT_ARCHITECTURE.md) |
 | Phiên bản, security baseline và nguồn chính thức | [Version matrix](docs/VERSION_MATRIX.md) · [References](docs/REFERENCES.md) |
 
 ## Các miền học chính
@@ -57,9 +58,9 @@ docs/          phương pháp đọc source, glossary, nguồn, version và ranh
 
 [Reliable workflows](topics/10-reliable-workflows/README.md) · [API boundaries](topics/11-api-boundaries/README.md) · [Tenant isolation](topics/12-tenant-isolation/README.md)
 
-## Labs đáng chú ý
+## Examples đáng chú ý
 
-Labs là hướng dẫn thực hành cho ứng dụng Laravel, không phải package độc lập. Mỗi bài ghi dependency, setup, mã mẫu, quan sát kỳ vọng và giới hạn xác minh. Chọn theo mục tiêu trong [index labs](examples/labs/README.md); nổi bật gồm [database concurrency](examples/labs/database-concurrency/README.md), [transactional outbox](examples/labs/outbox-relay/README.md), [HTTP idempotency](examples/labs/api-idempotency/README.md), [query performance](examples/labs/eloquent-query-performance/README.md), [webhook security](examples/labs/webhook-security/README.md), [secure uploads](examples/labs/secure-file-uploads/README.md) và [zero-downtime migration](examples/labs/zero-downtime-migration/README.md).
+Examples là scenario-based learning thực hành cho ứng dụng Laravel, không phải package độc lập. Mỗi bài ghi dependency, setup, mã mẫu, quan sát kỳ vọng và giới hạn xác minh. Chọn theo mục tiêu trong [examples index](examples/README.md); nổi bật gồm [database concurrency](examples/database-concurrency/README.md), [transactional outbox](examples/outbox-relay/README.md), [HTTP idempotency](examples/api-idempotency/README.md), [query performance](examples/eloquent-query-performance/README.md), [webhook security](examples/webhook-security/README.md), [secure uploads](examples/secure-file-uploads/README.md) và [zero-downtime migration](examples/zero-downtime-migration/README.md).
 
 ## Nguyên tắc học
 
@@ -84,7 +85,7 @@ $user = User::findOrFail($id);
 
 ## Phạm vi phiên bản và kiểm chứng
 
-Laravel 13.44.1 là baseline đã đối chiếu ngày 29-11-2026; Laravel 13.x và tài liệu `/13.x/` tiếp tục thay đổi. Repo không khóa dependency cho một app Laravel cụ thể. Kiểm tra `composer.lock`, PHP, driver database/cache/queue và version của package trước khi áp dụng. Từng lab ghi rõ môi trường và phần chưa chạy; không xem snippet hoặc SQLite/fake là bằng chứng cho driver/provider khác. Xem [version matrix](docs/VERSION_MATRIX.md) và [references](docs/REFERENCES.md).
+Laravel 13.44.1 là baseline đã đối chiếu ngày 29-11-2026; Laravel 13.x và tài liệu `/13.x/` tiếp tục thay đổi. Repo không khóa dependency cho một app Laravel cụ thể. Kiểm tra `composer.lock`, PHP, driver database/cache/queue và version của package trước khi áp dụng. Từng example ghi rõ môi trường và phần chưa chạy; không xem snippet hoặc SQLite/fake là bằng chứng cho driver/provider khác. Xem [version matrix](docs/VERSION_MATRIX.md) và [references](docs/REFERENCES.md).
 
 ## Đóng góp vào lộ trình cá nhân
 
