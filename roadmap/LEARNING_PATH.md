@@ -43,6 +43,8 @@ Sau 12 giai đoạn, không nên học mọi package theo một hàng dọc. Ch�
 | Upgrade work | [Upgrade compatibility](../topics/30-upgrade-compatibility/README.md) | [upgrade example](../examples/upgrade-compatibility/README.md), old payload/cache/schema matrix |
 | Security review | [Threat modeling](../topics/31-security-threat-modeling/README.md) | [abuse control](../examples/abuse-control/README.md), negative cases and recovery |
 | App composition | [Bootstrap/starter kits](../topics/32-application-bootstrap-starter-kits/README.md) | [starter-kit bootstrap](../examples/starter-kit-bootstrap/README.md), provider/middleware/cache inventory |
+| Async orchestration | [Queue orchestration](../topics/33-queue-orchestration/README.md) | [queue batch orchestration](../examples/queue-batch-orchestration/README.md), progress/cancel/replay |
+| Domain side effects | [Events/observers](../topics/34-events-observers/README.md) | [event observer contract](../examples/event-observer-contract/README.md), rollback/after-commit/quiet paths |
 
 ## Gợi ý lịch 8 tuần (khoảng 2h/ngày)
 

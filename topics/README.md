@@ -36,6 +36,8 @@
 | 30 | [Upgrade compatibility và framework versions](30-upgrade-compatibility/README.md) | Version matrix, deprecation, old payload và rolling upgrade |
 | 31 | [Security threat modeling và abuse control](31-security-threat-modeling/README.md) | Threat model, IDOR, replay, SSRF, exhaustion và recovery |
 | 32 | [Application bootstrap và starter kits](32-application-bootstrap-starter-kits/README.md) | Composition root, providers, middleware, auth UI và cache artifacts |
+| 33 | [Queue orchestration](33-queue-orchestration/README.md) | Chains, batches, progress, cancellation và workflow state |
+| 34 | [Events, observers và domain side effects](34-events-observers/README.md) | Lifecycle hooks, quiet operations, after-commit và listener semantics |
 
 ## Examples theo chủ đề
 

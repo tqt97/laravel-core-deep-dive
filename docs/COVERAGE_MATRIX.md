@@ -32,6 +32,8 @@
 | Upgrade compatibility | 30 | 23 | upgrade-compatibility | Bổ sung trong đợt này |
 | Security threat modeling | 31 | 24 | abuse-control | Bổ sung abuse/negative matrix |
 | Application bootstrap/starter kits | 32 | 25 | starter-kit-bootstrap | Bổ sung composition root |
+| Queue orchestration | 33 | 26 | queue-batch-orchestration | Bổ sung batch/chain workflow |
+| Events/observers | 34 | 27 | event-observer-contract | Bổ sung lifecycle/side effects |
 
 ## Quy ước đọc trạng thái
 

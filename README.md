@@ -15,9 +15,9 @@ Tài liệu học Laravel từ cơ chế nền tảng đến cách áp dụng tr
 ## Bắt đầu nhanh
 
 1. Chọn mục tiêu trong [lộ trình học](roadmap/LEARNING_PATH.md).
-2. Đọc bài cơ chế tương ứng trong [32 topics](topics/README.md); topic trả lời “vì sao” và giải thích flow, invariant, trade-off.
-3. Thực hành tại [thư viện 30 examples](examples/README.md) trong một ứng dụng Laravel đúng phiên bản/driver.
-4. Tra [66 bài API](api-catalog/README.md) khi cần method, shorthand, semantics hoặc khác biệt version/driver/package.
+2. Đọc bài cơ chế tương ứng trong [34 topics](topics/README.md); topic trả lời “vì sao” và giải thích flow, invariant, trade-off.
+3. Thực hành tại [thư viện 32 examples](examples/README.md) trong một ứng dụng Laravel đúng phiên bản/driver.
+4. Tra [68 bài API](api-catalog/README.md) khi cần method, shorthand, semantics hoặc khác biệt version/driver/package.
 5. Ghi lại giả thuyết, source path, quan sát và giới hạn chưa xác minh theo [quy trình đọc source](docs/SOURCE_CODE_STUDY_METHOD.md).
 
 ## Cấu trúc
@@ -25,8 +25,8 @@ Tài liệu học Laravel từ cơ chế nền tảng đến cách áp dụng tr
 ```text
 roadmap/       lộ trình và kế hoạch theo giai đoạn
 topics/        các chủ đề: cơ chế, kiến trúc, invariant, failure mode
-api-catalog/   66 bài tra API, chia thành 25 nhóm; có README cho từng nhóm
-examples/      30 kịch bản thực hành theo mục tiêu, cấp độ và dependency
+api-catalog/   68 bài tra API, chia thành 27 nhóm; có README cho từng nhóm
+examples/      32 kịch bản thực hành theo mục tiêu, cấp độ và dependency
 docs/          phương pháp đọc source, glossary, nguồn, version và ranh giới nội dung
 ```
 
@@ -70,6 +70,8 @@ docs/          phương pháp đọc source, glossary, nguồn, version và ranh
 [Configuration/secrets](topics/27-configuration-secrets-environments/README.md) · [Performance/capacity](topics/28-performance-capacity-evidence/README.md) · [Data lifecycle](topics/29-data-lifecycle-maintenance/README.md)
 
 [Upgrade compatibility](topics/30-upgrade-compatibility/README.md) · [Security threat model](topics/31-security-threat-modeling/README.md) · [Application bootstrap](topics/32-application-bootstrap-starter-kits/README.md)
+
+[Queue orchestration](topics/33-queue-orchestration/README.md) · [Events/observers](topics/34-events-observers/README.md)
 
 ## Examples đáng chú ý
 
