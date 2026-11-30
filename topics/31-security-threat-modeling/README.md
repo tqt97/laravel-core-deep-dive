@@ -15,3 +15,15 @@ Alert phải đủ để phát hiện abuse nhưng không log secret/PII. Securi
 ## Bài tập
 
 Lập threat model cho endpoint export + webhook + upload, viết abuse matrix theo actor/IP/tenant và chạy [abuse-control example](../../examples/abuse-control/README.md).
+
+## Câu hỏi trung tâm
+
+Topic này giải thích asset, actor, abuse path and containment. Hãy xác định state owner, framework seam và side effect order; facade hoặc method name không tự trở thành invariant.
+
+## Phản ví dụ cần giải quyết
+
+Dựng flow trong đó an attacker changes an identifier or resource URL to cross a trust boundary. Phân tích symptom, containment và invariant sau lỗi; tách phần framework bảo đảm khỏi phần application, database hoặc protocol phải bảo đảm.
+
+## Bằng chứng cần thu thập
+
+Với 31 security threat modeling, evidence cần tạo là the state transition and correlation evidence for 31 security threat modeling. Bài chỉ hoàn tất khi evidence đó bác bỏ được ít nhất một giả định sai về topic.

@@ -38,3 +38,14 @@ Guard quyết định cách đọc danh tính. Session, Sanctum token, Passport 
 ## Bài tập
 
 Thiết kế ma trận actor × action × resource × tenant. Thêm test cho not-found, forbidden, cross-tenant lookup, revoked token và response field leakage. Đối chiếu chi tiết API ở [authentication catalog](../../api-catalog/02-http-security/authentication-session-and-crypto.md).
+
+## Ma trận lỗi và điều kiện chứng minh
+
+| Failure | Rủi ro | Proof cần có |
+| --- | --- | --- |
+| Credential đúng nhưng principal bị disable | truy cập vẫn thành công | auth middleware/guard test và revoke/disable propagation |
+| Resource tồn tại ở tenant khác | IDOR hoặc resource enumeration | scoped lookup, policy result và response indistinguishability |
+| Token/session bị replay hoặc stale | side effect nhạy cảm lặp | expiry/revocation test, rotation và audit event |
+| Authorization pass nhưng response leak field | lộ PII/secret | resource allowlist và serialized payload assertion |
+
+Phân biệt rõ authentication, authorization, resource scoping và representation filtering; mỗi lớp có actor, input và failure evidence riêng. Bài chỉ được xem là hoàn chỉnh khi ma trận quyền được kiểm tra qua HTTP entry point và use case nội bộ, vì gọi service trực tiếp có thể bỏ qua middleware nhưng không được bỏ qua policy.

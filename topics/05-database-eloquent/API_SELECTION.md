@@ -60,3 +60,14 @@ flowchart TD
 Các lựa chọn method (`firstOrCreate`, `createOrFirst`, `upsert`, `saveOrIgnore`), lifecycle Eloquent và semantics từng driver có so sánh riêng trong [API Catalog](../../api-catalog/01-eloquent-database/eloquent-query-and-write.md).
 
 Để thực hành với MySQL/InnoDB và hai connection độc lập, xem [lab giữ tồn kho](../../examples/database-concurrency/README.md). Test SQLite hoặc hai request tuần tự không chứng minh row-lock behavior.
+
+## Ma trận lỗi và bằng chứng
+
+| Tình huống | Invariant cần giữ | Evidence tối thiểu |
+| --- | --- | --- |
+| Hai writer cùng tạo business key | chỉ một row hợp lệ | unique index, duplicate handling và state sau retry |
+| Deadlock hoặc lock wait timeout | không commit partial work | transaction retry policy, attempt log và final rows |
+| Replica trả dữ liệu cũ | caller không quyết định sai trên stale read | connection role, lag metric và read-after-write policy |
+| Eloquent event lỗi sau persistence | biết side effect nào đã xảy ra | event/queue audit, after-commit boundary và replay plan |
+
+Khi verify, chạy hai connection độc lập và cố ý tạo race; sau đó kiểm tra cả database constraint lẫn behavior của caller. Không đánh dấu concurrency đã được chứng minh nếu chỉ đọc code hoặc chạy SQLite tuần tự.

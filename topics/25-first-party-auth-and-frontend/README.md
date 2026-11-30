@@ -19,3 +19,15 @@ Adapter không được làm mất server-side policy, validation hoặc tenant 
 ## Bài tập
 
 Viết cùng một order action cho Blade, Inertia/Livewire và API; so sánh error shape, auth state, asset lifecycle và test boundary. Xem [auth/frontend API](../../api-catalog/18-first-party-auth-frontend/first-party-auth-and-frontend-adapters.md).
+
+## Câu hỏi trung tâm
+
+Topic này giải thích identity and authorization context. Hãy xác định state owner, framework seam và side effect order; facade hoặc method name không tự trở thành invariant.
+
+## Phản ví dụ cần giải quyết
+
+Dựng flow trong đó a principal from tenant B reaches a tenant A resource after session/token state changes. Phân tích symptom, containment và invariant sau lỗi; tách phần framework bảo đảm khỏi phần application, database hoặc protocol phải bảo đảm.
+
+## Bằng chứng cần thu thập
+
+Với 25 first party auth and frontend, evidence cần tạo là the state transition and correlation evidence for 25 first party auth and frontend. Bài chỉ hoàn tất khi evidence đó bác bỏ được ít nhất một giả định sai về topic.

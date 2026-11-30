@@ -15,3 +15,15 @@ Bind values, allowlist identifiers, đo query plan và giữ migration/index cù
 ## Bài tập
 
 So sánh Eloquent, Query Builder và raw SQL cho một report; chạy trên connection read/write, kiểm tra replica lag, EXPLAIN và failure khi connection lỗi. Xem [advanced DB API](../../api-catalog/19-advanced-database/advanced-query-builder-and-connections.md).
+
+## Câu hỏi trung tâm
+
+Topic này giải thích invariant protection under concurrent writes. Hãy xác định state owner, framework seam và side effect order; facade hoặc method name không tự trở thành invariant.
+
+## Phản ví dụ cần giải quyết
+
+Dựng flow trong đó two writers read the same version before either commits. Phân tích symptom, containment và invariant sau lỗi; tách phần framework bảo đảm khỏi phần application, database hoặc protocol phải bảo đảm.
+
+## Bằng chứng cần thu thập
+
+Với 26 advanced database access, evidence cần tạo là the state transition and correlation evidence for 26 advanced database access. Bài chỉ hoàn tất khi evidence đó bác bỏ được ít nhất một giả định sai về topic.

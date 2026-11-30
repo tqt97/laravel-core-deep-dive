@@ -29,3 +29,15 @@ Realtime không thay persistence. Client có thể mất websocket, nhận event
 ## Bài tập
 
 Viết consumer chạy hai lần với cùng message và chứng minh database chỉ có một side effect. Sau đó mô phỏng publish thành công nhưng process crash trước khi mark sent; so sánh queue trực tiếp với [outbox example](../../examples/outbox-relay/README.md).
+
+## Câu hỏi trung tâm
+
+Topic này giải thích durable workflow state and delivery semantics. Hãy xác định state owner, framework seam và side effect order; facade hoặc method name không tự trở thành invariant.
+
+## Phản ví dụ cần giải quyết
+
+Dựng flow trong đó a child job retries after the workflow has already recorded progress. Phân tích symptom, containment và invariant sau lỗi; tách phần framework bảo đảm khỏi phần application, database hoặc protocol phải bảo đảm.
+
+## Bằng chứng cần thu thập
+
+Với 14 queues events realtime, evidence cần tạo là the state transition and correlation evidence for 14 queues events realtime. Bài chỉ hoàn tất khi evidence đó bác bỏ được ít nhất một giả định sai về topic.

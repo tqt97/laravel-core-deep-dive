@@ -22,3 +22,15 @@ Rate limiting bảo vệ capacity hoặc abuse boundary; nó không thay authent
 ## Bài tập
 
 Đo cùng một endpoint dưới cold cache, concurrent miss, limiter hit và Redis unavailable. So sánh `remember`, lock, stale-while-revalidate và limiter; xem [Redis/cache API](../../api-catalog/12-redis-cache-rate-limiting/redis-cache-locks-and-rate-limiting.md) và [Redis example](../../examples/redis-rate-limiting/README.md).
+
+## Câu hỏi trung tâm
+
+Topic này giải thích atomic coordination and freshness budget. Hãy xác định state owner, framework seam và side effect order; facade hoặc method name không tự trở thành invariant.
+
+## Phản ví dụ cần giải quyết
+
+Dựng flow trong đó the lock owner dies while another request evaluates the same key. Phân tích symptom, containment và invariant sau lỗi; tách phần framework bảo đảm khỏi phần application, database hoặc protocol phải bảo đảm.
+
+## Bằng chứng cần thu thập
+
+Với 18 redis cache rate limiting, evidence cần tạo là the state transition and correlation evidence for 18 redis cache rate limiting. Bài chỉ hoàn tất khi evidence đó bác bỏ được ít nhất một giả định sai về topic.

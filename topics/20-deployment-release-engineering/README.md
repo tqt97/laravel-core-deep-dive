@@ -25,3 +25,15 @@ Config cache, route/view cache, queue restart, long-lived worker và OPcache đ�
 - health/readiness có phân biệt process sống với dependency sẵn sàng không?
 
 Đọc [zero-downtime migration](../../examples/zero-downtime-migration/README.md) và [rolling deploy example](../../examples/rolling-deploy/README.md) để diễn tập failure thay vì chỉ đọc checklist.
+
+## Câu hỏi trung tâm
+
+Topic này giải thích compatibility window across code, schema and payload. Hãy xác định state owner, framework seam và side effect order; facade hoặc method name không tự trở thành invariant.
+
+## Phản ví dụ cần giải quyết
+
+Dựng flow trong đó rollback starts while old and new schema readers overlap. Phân tích symptom, containment và invariant sau lỗi; tách phần framework bảo đảm khỏi phần application, database hoặc protocol phải bảo đảm.
+
+## Bằng chứng cần thu thập
+
+Với 20 deployment release engineering, evidence cần tạo là the state transition and correlation evidence for 20 deployment release engineering. Bài chỉ hoàn tất khi evidence đó bác bỏ được ít nhất một giả định sai về topic.

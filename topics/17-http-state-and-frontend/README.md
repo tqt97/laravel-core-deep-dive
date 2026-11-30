@@ -33,3 +33,15 @@ Blade component, Vite asset và các adapter như Inertia/Livewire có seam khá
 ## Bài tập
 
 Tạo endpoint login → redirect → flash message, logout → session invalidation, private download → streamed response và JSON client → error contract. Ghi lại status, headers, cookie flags và body; đối chiếu [HTTP state API](../../api-catalog/11-http-state-and-responses/sessions-cookies-redirects-urls.md).
+
+## Câu hỏi trung tâm
+
+Topic này giải thích status/header/body protocol and deadline budget. Hãy xác định state owner, framework seam và side effect order; facade hoặc method name không tự trở thành invariant.
+
+## Phản ví dụ cần giải quyết
+
+Dựng flow trong đó the client disconnects after headers or a retry crosses its deadline. Phân tích symptom, containment và invariant sau lỗi; tách phần framework bảo đảm khỏi phần application, database hoặc protocol phải bảo đảm.
+
+## Bằng chứng cần thu thập
+
+Với 17 http state and frontend, evidence cần tạo là the state transition and correlation evidence for 17 http state and frontend. Bài chỉ hoàn tất khi evidence đó bác bỏ được ít nhất một giả định sai về topic.

@@ -18,3 +18,15 @@ Thay đổi public API cần phân biệt additive field, behavioral change, bre
 ## Bài tập
 
 Thiết kế v1/v2 cho order resource, thêm sparse fields, relationship include, cursor pagination và validation error. Chạy [API representation example](../../examples/api-representation-contract/README.md).
+
+## Câu hỏi trung tâm
+
+Topic này giải thích representation, error and version contracts. Hãy xác định state owner, framework seam và side effect order; facade hoặc method name không tự trở thành invariant.
+
+## Phản ví dụ cần giải quyết
+
+Dựng flow trong đó the failure boundary of 24 api representation and contracts. Phân tích symptom, containment và invariant sau lỗi; tách phần framework bảo đảm khỏi phần application, database hoặc protocol phải bảo đảm.
+
+## Bằng chứng cần thu thập
+
+Với 24 api representation and contracts, evidence cần tạo là the state transition and correlation evidence for 24 api representation and contracts. Bài chỉ hoàn tất khi evidence đó bác bỏ được ít nhất một giả định sai về topic.

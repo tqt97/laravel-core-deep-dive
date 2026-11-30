@@ -24,3 +24,15 @@ Tinker tốt cho fixture và query exploration nhưng command ad-hoc có thể b
 ## Bài tập
 
 Chọn một feature và tạo feedback ladder: Pint → unit → feature → browser → smoke command. Ghi mỗi tầng đang chứng minh contract nào và dependency nào vẫn chưa được kiểm chứng.
+
+## Câu hỏi trung tâm
+
+Topic này giải thích reproducible feedback loop across local tools. Hãy xác định state owner, framework seam và side effect order; facade hoặc method name không tự trở thành invariant.
+
+## Phản ví dụ cần giải quyết
+
+Dựng flow trong đó the failure boundary of 21 local development and tooling. Phân tích symptom, containment và invariant sau lỗi; tách phần framework bảo đảm khỏi phần application, database hoặc protocol phải bảo đảm.
+
+## Bằng chứng cần thu thập
+
+Với 21 local development and tooling, evidence cần tạo là the state transition and correlation evidence for 21 local development and tooling. Bài chỉ hoàn tất khi evidence đó bác bỏ được ít nhất một giả định sai về topic.
