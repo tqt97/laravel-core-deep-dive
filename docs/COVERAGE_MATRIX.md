@@ -1,0 +1,33 @@
+# Laravel coverage matrix
+
+Đây là bản đồ coverage của repo, không phải checklist “đã đọc tên tính năng”. `Deep` nghĩa là có flow/invariant/trade-off; `Reference` nghĩa là có semantics API; `Scenario` nghĩa là có bài dựng và quan sát; `Runtime` chỉ được đánh dấu khi có bằng chứng chạy trên driver mục tiêu.
+
+| Miền năng lực | Topic | API reference | Scenario | Trạng thái hiện tại |
+| --- | --- | --- | --- | --- |
+| PHP/Composer/DI | 01, 03 | 08 | container-provider | Deep + Scenario |
+| Request lifecycle/routing | 02, 04 | 02, 08 | request-lifecycle, routing-exception | Deep + Scenario |
+| Session/cookie/redirect/response | 17 | 02, 11 | http-state-contract | Bổ sung trong đợt này |
+| Authentication/authorization | 13 | 02 | api-idempotency, tenant-isolation | Deep + partial scenario |
+| Validation/API boundary | 11 | 02, 10 | api-idempotency, webhook-security | Deep + Scenario |
+| Database/Eloquent | 05 | 01 | database-concurrency, query-performance | Deep + Scenario |
+| Redis/cache/rate limiting | 18 | 12 | cache-stampede, redis-rate-limiting | Bổ sung rate-limit/Redis map |
+| Queue/event/realtime | 14 | 03 | production-systems, outbox-relay | Deep + Scenario |
+| Filesystem/mail/notification | 15 | 09 | secure-file-uploads | Deep + partial scenario |
+| Blade/Vite/frontend delivery | 17 | 13 | http-state-contract | Bổ sung trong đợt này |
+| Console/scheduler/process | 16 | 10 | package-testbench | Reference + partial scenario |
+| Testing/evidence | 09 | 10 | mọi example | Deep + static evidence |
+| Architecture/extensibility/package | 19 | 08, 13 | architecture-patterns, package-testbench | Bổ sung trong đợt này |
+| Observability/operations | 08, 16, 20 | 05, 06 | rolling-deploy | Deep + partial scenario |
+| Deploy/schema compatibility | 08, 10, 20 | 01, 05 | zero-downtime-migration, rolling-deploy | Bổ sung release model |
+| First-party ecosystem | 06 | 06 | package-testbench | Rộng, package-specific caveat |
+
+## Quy ước đọc trạng thái
+
+- `Deep + Scenario`: có thể học cơ chế rồi dựng một flow, nhưng không mặc nhiên là production proof.
+- `Reference + partial scenario`: API đã có nhưng scenario chưa bao phủ mọi driver/provider.
+- `Static evidence`: source/doc inspection; không đồng nghĩa benchmark, browser, DB concurrency hay provider delivery.
+- Một miền chỉ được xem là “đủ dùng” khi người đọc biết object nhận lời gọi, invariant cần bảo vệ, failure mode và cách kiểm chứng.
+
+## Backlog có chủ đích
+
+Các miền như Inertia/Livewire, Folio, Vapor/Cloud, Passport/Fortify chuyên sâu và database/queue provider riêng nên được tách thành package-specific modules khi có nhu cầu thực tế. Không trộn chúng vào core topic chỉ để làm coverage matrix trông đầy đủ.

@@ -20,6 +20,10 @@
 | 14 | [Queues, events và realtime](14-queues-events-realtime/README.md) | Delivery semantics, retry, ordering, broadcast và eventual consistency |
 | 15 | [Filesystem, mail và notifications](15-filesystem-mail-notifications/README.md) | File trust, delivery, privacy, channel routing và retry |
 | 16 | [Console, scheduling và observability](16-console-scheduling-observability/README.md) | Command, scheduler, process lifecycle, metrics, logs và health |
+| 17 | [HTTP state và frontend delivery](17-http-state-and-frontend/README.md) | Session, cookie, redirect, response, asset và frontend adapter |
+| 18 | [Redis, cache và rate limiting](18-redis-cache-rate-limiting/README.md) | Cache freshness, locks, limiter atomicity, outage và stale policy |
+| 19 | [Extensibility và packages](19-extensibility-and-packages/README.md) | Contracts, provider seams, macros, package compatibility và Testbench |
+| 20 | [Deployment và release engineering](20-deployment-release-engineering/README.md) | Rolling deploy, schema compatibility, worker lifecycle và rollback |
 
 ## Examples theo chủ đề
 

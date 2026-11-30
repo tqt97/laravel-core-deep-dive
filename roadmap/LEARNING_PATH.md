@@ -21,6 +21,17 @@ Topics là lộ trình học cơ chế và thiết kế. Mở [API catalog](../a
 | 10 | Ranh giới API | Bảo vệ contract đầu vào/đầu ra, JSON:API, versioning, rate limit và private downloads | Làm [HTTP idempotency](../examples/api-idempotency/README.md) và [webhook security](../examples/webhook-security/README.md); review auth/input/replay/abuse |
 | 11 | Multi-tenant isolation | Tin cậy tenant identity, enforce membership và ngăn cross-tenant access qua DB/queue/cache/storage | Làm [tenant isolation example](../examples/tenant-isolation/README.md), thêm test cross-tenant và context reset |
 
+## Nhánh đào sâu sau lộ trình lõi
+
+Sau 12 giai đoạn, không nên học mọi package theo một hàng dọc. Chọn nhánh theo công việc cần làm:
+
+| Nhánh | Topic | API/example nên làm |
+| --- | --- | --- |
+| HTTP application surface | [HTTP state và frontend](../topics/17-http-state-and-frontend/README.md) | [sessions/cookies/responses](../api-catalog/11-http-state-and-responses/sessions-cookies-redirects-urls.md), [HTTP state example](../examples/http-state-contract/README.md) |
+| Capacity và abuse control | [Redis/cache/rate limiting](../topics/18-redis-cache-rate-limiting/README.md) | [Redis API](../api-catalog/12-redis-cache-rate-limiting/redis-cache-locks-and-rate-limiting.md), [Redis example](../examples/redis-rate-limiting/README.md) |
+| Framework extension | [Extensibility/packages](../topics/19-extensibility-and-packages/README.md) | [package API](../api-catalog/13-frontend-and-extensibility/package-macros-contracts-and-prompts.md), [Testbench example](../examples/package-testbench/README.md) |
+| Release engineering | [Deployment/release](../topics/20-deployment-release-engineering/README.md) | [rolling deploy example](../examples/rolling-deploy/README.md), [zero-downtime migration](../examples/zero-downtime-migration/README.md) |
+
 ## Gợi ý lịch 8 tuần (khoảng 2h/ngày)
 
 - Tuần 1: PHP nền + Composer/autoload.

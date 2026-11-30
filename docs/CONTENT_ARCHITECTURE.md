@@ -36,3 +36,5 @@ Mỗi example nên có baseline → thay đổi → failure cases → evidence. 
 ## Cách mở rộng mà không làm repo loãng
 
 Thêm topic khi xuất hiện một flow xuyên nhiều subsystem. Thêm catalog khi có một nhóm API cần tra độc lập. Thêm example khi có scenario có thể dựng và quan sát. Không thêm file chỉ để bao phủ tên tính năng; ưu tiên độ sâu và leverage cho người đọc.
+
+Coverage hiện tại được theo dõi ở [coverage matrix](COVERAGE_MATRIX.md). Matrix cố ý ghi riêng “đã có nội dung” và “đã có runtime evidence”; hai trạng thái này không được gộp làm một.

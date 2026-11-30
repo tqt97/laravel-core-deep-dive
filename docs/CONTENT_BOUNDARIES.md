@@ -5,8 +5,8 @@ Hai khu vực cùng nói về Laravel nhưng trả lời hai câu hỏi khác nh
 | Khu vực | Câu hỏi chính | Nội dung chuẩn | Không biến thành |
 | --- | --- | --- | --- |
 | `topics/` | Vì sao hệ thống cần cơ chế này, luồng nào xảy ra, invariant/failure nào phải bảo vệ? | 12 bài mô hình/kiến trúc, thứ tự xử lý, transaction/trust boundary, trade-off, cách đọc source, bài tập và bằng chứng cần thu | Danh sách method, chữ ký đầy đủ, bảng tra API theo phiên bản |
-| `api-catalog/` | API nào làm việc này, gọi trên object nào, input/output và giới hạn ra sao? | 42 bài tra cứu, semantics từng API, ví dụ nhỏ, shorthand, so sánh API gần nghĩa, version/driver/package caveat và link reference | Bài kiến trúc tổng quát hoặc bản sao nguyên chương của topic |
-| `examples/` | Làm thế nào dựng và quan sát một kịch bản cụ thể? | 14 lab, mã/runbook, fixtures, lệnh, expected observations, giới hạn kiểm chứng và dependency thực tế | Tài liệu tra cứu API thay cho reference |
+| `api-catalog/` | API nào làm việc này, gọi trên object nào, input/output và giới hạn ra sao? | 48 bài tra cứu, semantics từng API, ví dụ nhỏ, shorthand, so sánh API gần nghĩa, version/driver/package caveat và link reference | Bài kiến trúc tổng quát hoặc bản sao nguyên chương của topic |
+| `examples/` | Làm thế nào dựng và quan sát một kịch bản cụ thể? | 18 scenario, mã/runbook, fixtures, lệnh, expected observations, giới hạn kiểm chứng và dependency thực tế | Tài liệu tra cứu API thay cho reference |
 
 ## Quy tắc duy trì
 
