@@ -1,10 +1,10 @@
 # Danh mục API Laravel
 
-Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **48 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
+Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **54 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
 
 Nội dung ưu tiên Laravel **13.44.1** theo framework source `13.x`, đối chiếu ngày **29-11-2026**. Nhánh `13.x` là rolling reference; kiểm tra `composer.lock`, PHP version, database/queue/cache driver và package version của ứng dụng trước khi copy ví dụ.
 
-Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md) · [09 Storage/Communication](09-storage-communication/README.md) · [10 Testing/Developer tools](10-testing-developer-tools/README.md) · [11 HTTP state/responses](11-http-state-and-responses/README.md) · [12 Redis/cache/rate limiting](12-redis-cache-rate-limiting/README.md) · [13 Frontend/extensibility](13-frontend-and-extensibility/README.md).
+Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md) · [09 Storage/Communication](09-storage-communication/README.md) · [10 Testing/Developer tools](10-testing-developer-tools/README.md) · [11 HTTP state/responses](11-http-state-and-responses/README.md) · [12 Redis/cache/rate limiting](12-redis-cache-rate-limiting/README.md) · [13 Frontend/extensibility](13-frontend-and-extensibility/README.md) · [14 Local tooling](14-local-development-tooling/README.md) · [15 Search/indexing](15-search-indexing/README.md) · [16 External resilience](16-external-resilience/README.md).
 
 ## Mục lục
 
@@ -120,6 +120,27 @@ Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database]
 | [Vite, Blade và frontend adapters](13-frontend-and-extensibility/vite-blade-and-frontend-adapters.md) | manifest, asset versioning, CSP nonce, SSR/SPA boundary và progressive enhancement |
 | [Macros, contracts và Laravel Prompts](13-frontend-and-extensibility/package-macros-contracts-and-prompts.md) | extension seams, macro ownership, package contracts và CLI UX |
 | [Laravel Prompts và CLI ergonomics](13-frontend-and-extensibility/prompts-and-cli.md) | interactive input, non-interactive mode, secret masking, dry-run và exit code |
+
+### 14 · Local development và tooling
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Sail, Pint, Tinker và Envoy](14-local-development-tooling/sail-pint-tinker-and-envoy.md) | local services, formatting, exploration, SSH task và reproducibility |
+| [Tinker và data inspection an toàn](14-local-development-tooling/tinker-and-data-inspection.md) | application shell, read-only exploration, fixture, transaction và evidence |
+| [Dusk và browser contract](14-local-development-tooling/dusk-and-browser-contracts.md) | browser lifecycle, selectors, auth state, isolation và flaky timing |
+
+### 15 · Search và indexing
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Scout, indexing và consistency](15-search-indexing/scout-indexing-and-consistency.md) | index lifecycle, queued sync, stale result, reindex, tenant filter và authorization |
+
+### 16 · External resilience
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [HTTP resilience](16-external-resilience/http-resilience-timeouts-retries.md) | deadline, transient classification, backoff/jitter, bulkhead và ambiguous result |
+| [Webhook signatures và reconciliation](16-external-resilience/webhook-signatures-replay-and-reconciliation.md) | raw bytes, timestamp, inbox, idempotency, ACK và recovery |
 
 ## Cách dùng catalog
 
