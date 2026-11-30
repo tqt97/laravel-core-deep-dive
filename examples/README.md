@@ -43,6 +43,8 @@ Examples là các kịch bản thực hành gắn vào ứng dụng Laravel mớ
 | Framework/package upgrade compatibility | [Upgrade compatibility](upgrade-compatibility/README.md) | Nâng cao · version matrix/rolling deploy |
 | IDOR, replay, SSRF và resource abuse | [Abuse control](abuse-control/README.md) | Nâng cao · security negative cases |
 | Skeleton, starter kit và bootstrap inventory | [Starter kit bootstrap](starter-kit-bootstrap/README.md) | Trung cấp · app/provider/asset cache |
+| Chain/batch progress, cancel và replay | [Queue orchestration](queue-batch-orchestration/README.md) | Nâng cao · queue database/Redis/SQS |
+| Observer/event/after-commit side effects | [Event observer contract](event-observer-contract/README.md) | Nâng cao · DB + queue |
 | Outbox relay, crash window và inbox dedupe | [Transactional outbox](outbox-relay/README.md) | Nâng cao · DB + queue broker |
 
 ## Trình tự gợi ý
