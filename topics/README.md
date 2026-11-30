@@ -27,6 +27,9 @@
 | 21 | [Local development và developer tooling](21-local-development-and-tooling/README.md) | Sail, Tinker, Pint, Dusk, Envoy và feedback loop |
 | 22 | [Search, indexing và retrieval](22-search-indexing-and-retrieval/README.md) | Scout, freshness, reindex, tenant filter và authorization |
 | 23 | [Resilience và external integrations](23-resilience-external-integrations/README.md) | Deadline, retry, circuit budget, webhook và reconciliation |
+| 24 | [API representation và contract evolution](24-api-representation-and-contracts/README.md) | Resources, JSON:API, sparse fields, versioning và error contract |
+| 25 | [First-party auth và frontend adapters](25-first-party-auth-and-frontend/README.md) | Fortify, Passport, Folio, Inertia, Livewire và lifecycle |
+| 26 | [Advanced database access](26-advanced-database-access/README.md) | Raw SQL, multiple connections, replica lag và read models |
 
 ## Examples theo chủ đề
 

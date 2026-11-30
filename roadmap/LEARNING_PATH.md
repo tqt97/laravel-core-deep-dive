@@ -34,6 +34,9 @@ Sau 12 giai đoạn, không nên học mọi package theo một hàng dọc. Ch�
 | Local development | [Developer tooling](../topics/21-local-development-and-tooling/README.md) | [Dusk/browser contracts](../examples/browser-contract-testing/README.md), Sail/Pint/Tinker/Envoy API |
 | Search | [Search/indexing](../topics/22-search-indexing-and-retrieval/README.md) | [search consistency](../examples/search-index-consistency/README.md), Scout indexing API |
 | Integrations | [External resilience](../topics/23-resilience-external-integrations/README.md) | [external service resilience](../examples/external-service-resilience/README.md), webhook reconciliation |
+| Public API design | [API representation](../topics/24-api-representation-and-contracts/README.md) | [API representation contract](../examples/api-representation-contract/README.md), Resources/JSON:API |
+| Package-driven apps | [First-party auth/frontend](../topics/25-first-party-auth-and-frontend/README.md) | [auth/frontend example](../examples/first-party-auth-frontend/README.md), Fortify/Passport/Folio adapters |
+| Data platform | [Advanced database](../topics/26-advanced-database-access/README.md) | [multiple connections](../examples/multi-connection-read-model/README.md), EXPLAIN/read model/reconciliation |
 
 ## Gợi ý lịch 8 tuần (khoảng 2h/ngày)
 

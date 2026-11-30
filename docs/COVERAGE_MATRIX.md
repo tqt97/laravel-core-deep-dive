@@ -23,6 +23,9 @@
 | Local developer tooling | 21 | 14 | browser-contract-testing, package-testbench | Bổ sung tooling boundaries |
 | Search/indexing | 22 | 15 | search-index-consistency | Bổ sung trong đợt này |
 | External resilience | 23 | 16 | external-service-resilience, webhook-security | Bổ sung integration protocol |
+| API representations/contracts | 24 | 17 | api-representation-contract | Bổ sung trong đợt này |
+| First-party auth/frontend adapters | 25 | 18 | first-party-auth-frontend | Bổ sung package lifecycle |
+| Advanced database access | 26 | 19 | multi-connection-read-model | Bổ sung trong đợt này |
 
 ## Quy ước đọc trạng thái
 
