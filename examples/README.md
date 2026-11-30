@@ -34,6 +34,9 @@ Examples là các kịch bản thực hành gắn vào ứng dụng Laravel mớ
 | Search index lag, replay và reindex | [Search index consistency](search-index-consistency/README.md) | Nâng cao · Scout/search engine |
 | Browser journey và frontend contract | [Browser contract testing](browser-contract-testing/README.md) | Nâng cao · Laravel Dusk |
 | Downstream timeout, retry và reconciliation | [External service resilience](external-service-resilience/README.md) | Nâng cao · HTTP provider |
+| API resource, JSON:API và version contract | [API representation contract](api-representation-contract/README.md) | Nâng cao · Resources/JSON:API |
+| Fortify/Passport và frontend adapter boundary | [First-party auth/frontend](first-party-auth-frontend/README.md) | Nâng cao · package/browser |
+| Primary/reporting connection và read model | [Multiple connections](multi-connection-read-model/README.md) | Nâng cao · DB topology thật |
 | Outbox relay, crash window và inbox dedupe | [Transactional outbox](outbox-relay/README.md) | Nâng cao · DB + queue broker |
 
 ## Trình tự gợi ý
