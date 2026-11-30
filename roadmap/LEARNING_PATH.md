@@ -31,6 +31,9 @@ Sau 12 giai đoạn, không nên học mọi package theo một hàng dọc. Ch�
 | Capacity và abuse control | [Redis/cache/rate limiting](../topics/18-redis-cache-rate-limiting/README.md) | [Redis API](../api-catalog/12-redis-cache-rate-limiting/redis-cache-locks-and-rate-limiting.md), [Redis example](../examples/redis-rate-limiting/README.md) |
 | Framework extension | [Extensibility/packages](../topics/19-extensibility-and-packages/README.md) | [package API](../api-catalog/13-frontend-and-extensibility/package-macros-contracts-and-prompts.md), [Testbench example](../examples/package-testbench/README.md) |
 | Release engineering | [Deployment/release](../topics/20-deployment-release-engineering/README.md) | [rolling deploy example](../examples/rolling-deploy/README.md), [zero-downtime migration](../examples/zero-downtime-migration/README.md) |
+| Local development | [Developer tooling](../topics/21-local-development-and-tooling/README.md) | [Dusk/browser contracts](../examples/browser-contract-testing/README.md), Sail/Pint/Tinker/Envoy API |
+| Search | [Search/indexing](../topics/22-search-indexing-and-retrieval/README.md) | [search consistency](../examples/search-index-consistency/README.md), Scout indexing API |
+| Integrations | [External resilience](../topics/23-resilience-external-integrations/README.md) | [external service resilience](../examples/external-service-resilience/README.md), webhook reconciliation |
 
 ## Gợi ý lịch 8 tuần (khoảng 2h/ngày)
 

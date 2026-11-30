@@ -15,9 +15,9 @@ Tài liệu học Laravel từ cơ chế nền tảng đến cách áp dụng tr
 ## Bắt đầu nhanh
 
 1. Chọn mục tiêu trong [lộ trình học](roadmap/LEARNING_PATH.md).
-2. Đọc bài cơ chế tương ứng trong [20 topics](topics/README.md); topic trả lời “vì sao” và giải thích flow, invariant, trade-off.
-3. Thực hành tại [thư viện 18 examples](examples/README.md) trong một ứng dụng Laravel đúng phiên bản/driver.
-4. Tra [48 bài API](api-catalog/README.md) khi cần method, shorthand, semantics hoặc khác biệt version/driver/package.
+2. Đọc bài cơ chế tương ứng trong [23 topics](topics/README.md); topic trả lời “vì sao” và giải thích flow, invariant, trade-off.
+3. Thực hành tại [thư viện 21 examples](examples/README.md) trong một ứng dụng Laravel đúng phiên bản/driver.
+4. Tra [54 bài API](api-catalog/README.md) khi cần method, shorthand, semantics hoặc khác biệt version/driver/package.
 5. Ghi lại giả thuyết, source path, quan sát và giới hạn chưa xác minh theo [quy trình đọc source](docs/SOURCE_CODE_STUDY_METHOD.md).
 
 ## Cấu trúc
@@ -25,8 +25,8 @@ Tài liệu học Laravel từ cơ chế nền tảng đến cách áp dụng tr
 ```text
 roadmap/       lộ trình và kế hoạch theo giai đoạn
 topics/        các chủ đề: cơ chế, kiến trúc, invariant, failure mode
-api-catalog/   48 bài tra API, chia thành 13 nhóm; có README cho từng nhóm
-examples/      18 kịch bản thực hành theo mục tiêu, cấp độ và dependency
+api-catalog/   54 bài tra API, chia thành 16 nhóm; có README cho từng nhóm
+examples/      21 kịch bản thực hành theo mục tiêu, cấp độ và dependency
 docs/          phương pháp đọc source, glossary, nguồn, version và ranh giới nội dung
 ```
 
@@ -62,6 +62,8 @@ docs/          phương pháp đọc source, glossary, nguồn, version và ranh
 ### Các nhánh đào sâu mới
 
 [HTTP state/frontend](topics/17-http-state-and-frontend/README.md) · [Redis/cache/rate limiting](topics/18-redis-cache-rate-limiting/README.md) · [Extensibility/packages](topics/19-extensibility-and-packages/README.md) · [Deployment/release engineering](topics/20-deployment-release-engineering/README.md)
+
+[Local tooling](topics/21-local-development-and-tooling/README.md) · [Search/indexing](topics/22-search-indexing-and-retrieval/README.md) · [External resilience](topics/23-resilience-external-integrations/README.md)
 
 ## Examples đáng chú ý
 

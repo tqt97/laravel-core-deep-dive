@@ -20,6 +20,9 @@
 | Observability/operations | 08, 16, 20 | 05, 06 | rolling-deploy | Deep + partial scenario |
 | Deploy/schema compatibility | 08, 10, 20 | 01, 05 | zero-downtime-migration, rolling-deploy | Bổ sung release model |
 | First-party ecosystem | 06 | 06 | package-testbench | Rộng, package-specific caveat |
+| Local developer tooling | 21 | 14 | browser-contract-testing, package-testbench | Bổ sung tooling boundaries |
+| Search/indexing | 22 | 15 | search-index-consistency | Bổ sung trong đợt này |
+| External resilience | 23 | 16 | external-service-resilience, webhook-security | Bổ sung integration protocol |
 
 ## Quy ước đọc trạng thái
 

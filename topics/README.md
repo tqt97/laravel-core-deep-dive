@@ -24,6 +24,9 @@
 | 18 | [Redis, cache và rate limiting](18-redis-cache-rate-limiting/README.md) | Cache freshness, locks, limiter atomicity, outage và stale policy |
 | 19 | [Extensibility và packages](19-extensibility-and-packages/README.md) | Contracts, provider seams, macros, package compatibility và Testbench |
 | 20 | [Deployment và release engineering](20-deployment-release-engineering/README.md) | Rolling deploy, schema compatibility, worker lifecycle và rollback |
+| 21 | [Local development và developer tooling](21-local-development-and-tooling/README.md) | Sail, Tinker, Pint, Dusk, Envoy và feedback loop |
+| 22 | [Search, indexing và retrieval](22-search-indexing-and-retrieval/README.md) | Scout, freshness, reindex, tenant filter và authorization |
+| 23 | [Resilience và external integrations](23-resilience-external-integrations/README.md) | Deadline, retry, circuit budget, webhook và reconciliation |
 
 ## Examples theo chủ đề
 
