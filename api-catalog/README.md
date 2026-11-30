@@ -1,10 +1,10 @@
 # Danh mục API Laravel
 
-Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **38 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
+Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **42 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
 
 Nội dung ưu tiên Laravel **13.44.1** theo framework source `13.x`, đối chiếu ngày **29-11-2026**. Nhánh `13.x` là rolling reference; kiểm tra `composer.lock`, PHP version, database/queue/cache driver và package version của ứng dụng trước khi copy ví dụ.
 
-Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md).
+Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md) · [09 Storage/Communication](09-storage-communication/README.md) · [10 Testing/Developer tools](10-testing-developer-tools/README.md).
 
 ## Mục lục
 
@@ -86,6 +86,20 @@ Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database]
 | [Service Container, Providers và dependency resolution](08-core-runtime-apis/container-providers-and-resolution.md) | binding/lifetime, contextual attributes, `BindWhen`, tags, resolution hooks, `Container::call` nullable defaults Laravel 13 và provider lifecycle |
 | [Helpers, Arr và data access](08-core-runtime-apis/helpers-arr-and-data-access.md) | `data_get` wildcard, `Arr` dot/value filters và typed getters, `blank`/`filled`, `rescue`, `retry`, `defer`, `Pipeline::withinTransaction`, `Benchmark`, `Uri`, `Sleep`, `Timebox`, `Lottery` |
 
+### 09 · Storage và Communication
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Filesystem và temporary URLs](09-storage-communication/filesystem-and-temporary-urls.md) | disks, visibility, upload/download, signed URL, streaming và cleanup |
+| [Mail và Notifications](09-storage-communication/mail-and-notifications.md) | channel routing, queued delivery, locale, retry, fake và duplicate policy |
+
+### 10 · Testing và Developer tools
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [HTTP, database và fakes](10-testing-developer-tools/testing-http-database-fakes.md) | feature test, invariant, fake boundary, time và queue assertions |
+| [Console, Scheduling và Process](10-testing-developer-tools/console-scheduling-process.md) | command contract, scheduler overlap, process timeout và exit code |
+
 ## Cách dùng catalog
 
 1. Xác định object nhận lời gọi: facade, request, response, model, builder, collection hay package class.
@@ -104,8 +118,8 @@ Catalog bao phủ Laravel Framework và một số first-party package phổ bi�
 
 - [Database/Eloquent](../topics/05-database-eloquent/README.md) · [Chọn chiến lược persistence](../topics/05-database-eloquent/API_SELECTION.md)
 - [API boundaries](../topics/11-api-boundaries/README.md) · [Testing strategy](../topics/09-testing-strategy/README.md) · [Reliable workflows](../topics/10-reliable-workflows/README.md)
-- [Tenant isolation](../topics/12-tenant-isolation/README.md) · [Lab](../examples/labs/tenant-isolation/README.md): cách ghép API auth, Eloquent, container, queue và filesystem để ngăn cross-tenant access.
-- [Reliable workflows](../topics/10-reliable-workflows/README.md) · [Outbox relay lab](../examples/labs/outbox-relay/README.md): relay là workflow ứng dụng, không phải queue API tự bảo đảm atomicity.
-- Labs thực hành liên quan: [HTTP idempotency](../examples/labs/api-idempotency/README.md), [Eloquent query performance](../examples/labs/eloquent-query-performance/README.md), [cache stampede](../examples/labs/cache-stampede/README.md).
-- Security/storage/deploy labs: [webhook verification](../examples/labs/webhook-security/README.md), [private upload/download](../examples/labs/secure-file-uploads/README.md), [zero-downtime schema rollout](../examples/labs/zero-downtime-migration/README.md).
+- [Tenant isolation](../topics/12-tenant-isolation/README.md) · [Lab](../examples/tenant-isolation/README.md): cách ghép API auth, Eloquent, container, queue và filesystem để ngăn cross-tenant access.
+- [Reliable workflows](../topics/10-reliable-workflows/README.md) · [Outbox relay lab](../examples/outbox-relay/README.md): relay là workflow ứng dụng, không phải queue API tự bảo đảm atomicity.
+- Examples thực hành liên quan: [HTTP idempotency](../examples/api-idempotency/README.md), [Eloquent query performance](../examples/eloquent-query-performance/README.md), [cache stampede](../examples/cache-stampede/README.md).
+- Security/storage/deploy labs: [webhook verification](../examples/webhook-security/README.md), [private upload/download](../examples/secure-file-uploads/README.md), [zero-downtime schema rollout](../examples/zero-downtime-migration/README.md).
 - [Laravel version matrix](../docs/VERSION_MATRIX.md) · [Official references](../docs/REFERENCES.md)
