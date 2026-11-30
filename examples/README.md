@@ -24,9 +24,13 @@ Examples là các kịch bản thực hành gắn vào ứng dụng Laravel mớ
 | Xác thực webhook và chống replay | [Webhook security](webhook-security/README.md) | Nâng cao · HMAC + database/outbox |
 | Job sau commit và handler chạy lặp | [Production systems](production-systems/README.md) | Nâng cao · database queue/cache lock |
 | Gộp cache miss và phục vụ stale | [Cache stampede](cache-stampede/README.md) | Nâng cao · Redis + nhiều worker |
+| Redis lock, rate limit và outage policy | [Redis/rate limiting](redis-rate-limiting/README.md) | Nâng cao · Redis + nhiều worker |
 | Upload private, scan và kiểm soát download | [Secure file uploads](secure-file-uploads/README.md) | Nâng cao · filesystem + queue + scanner adapter |
 | Strategy, service tags và Pipeline | [Architecture patterns](architecture-patterns/README.md) | Trung cấp · Laravel + Pest |
+| HTTP session/cookie/redirect/download contract | [HTTP state contract](http-state-contract/README.md) | Trung cấp · Laravel + browser/API headers |
+| Provider, package config và Testbench seam | [Package Testbench](package-testbench/README.md) | Nâng cao · package + Testbench |
 | Tenant scope qua DB/request/queue/storage | [Tenant isolation](tenant-isolation/README.md) | Nâng cao · MySQL/PostgreSQL |
+| Rolling release và schema compatibility | [Rolling deploy](rolling-deploy/README.md) | Nâng cao · request/worker nhiều version |
 | Outbox relay, crash window và inbox dedupe | [Transactional outbox](outbox-relay/README.md) | Nâng cao · DB + queue broker |
 
 ## Trình tự gợi ý
