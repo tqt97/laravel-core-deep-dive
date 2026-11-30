@@ -34,6 +34,8 @@
 - [Testing](https://laravel.com/docs/13.x/testing) · [HTTP Tests](https://laravel.com/docs/13.x/http-tests) · [Database Testing](https://laravel.com/docs/13.x/database-testing) · [Mocking](https://laravel.com/docs/13.x/mocking)
 - [Filesystem](https://laravel.com/docs/13.x/filesystem) · [Validation](https://laravel.com/docs/13.x/validation) · [Database transactions](https://laravel.com/docs/13.x/database#database-transactions) (dùng cho lab upload, webhook và migration)
 - [Rate Limiting](https://laravel.com/docs/13.x/rate-limiting) · [URL signing](https://laravel.com/docs/13.x/urls#signed-urls) · [CSRF / request forgery](https://laravel.com/docs/13.x/csrf)
+- [HTTP Responses](https://laravel.com/docs/13.x/responses) · [Redirects](https://laravel.com/docs/13.x/redirects) · [URLs](https://laravel.com/docs/13.x/urls) · [Redis](https://laravel.com/docs/13.x/redis) · [Laravel Prompts](https://laravel.com/docs/13.x/prompts)
+- [Vite](https://laravel.com/docs/13.x/vite) · [Inertia](https://inertiajs.com/) · [Livewire](https://livewire.laravel.com/docs) · [Folio](https://laravel.com/docs/13.x/folio) · [Deployment](https://laravel.com/docs/13.x/deployment)
 - [PHP Reflection](https://www.php.net/manual/en/book.reflection.php) · [PHP Attributes](https://www.php.net/manual/en/language.attributes.php) · [PHP Generators](https://www.php.net/manual/en/language.generators.overview.php) · [Composer autoload](https://getcomposer.org/doc/01-basic-usage.md#autoloading)
 
 ## Laravel 12.x — tham chiếu tương thích

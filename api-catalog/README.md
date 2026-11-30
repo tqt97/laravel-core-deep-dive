@@ -1,10 +1,10 @@
 # Danh mục API Laravel
 
-Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **42 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
+Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **48 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
 
 Nội dung ưu tiên Laravel **13.44.1** theo framework source `13.x`, đối chiếu ngày **29-11-2026**. Nhánh `13.x` là rolling reference; kiểm tra `composer.lock`, PHP version, database/queue/cache driver và package version của ứng dụng trước khi copy ví dụ.
 
-Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md) · [09 Storage/Communication](09-storage-communication/README.md) · [10 Testing/Developer tools](10-testing-developer-tools/README.md).
+Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md) · [09 Storage/Communication](09-storage-communication/README.md) · [10 Testing/Developer tools](10-testing-developer-tools/README.md) · [11 HTTP state/responses](11-http-state-and-responses/README.md) · [12 Redis/cache/rate limiting](12-redis-cache-rate-limiting/README.md) · [13 Frontend/extensibility](13-frontend-and-extensibility/README.md).
 
 ## Mục lục
 
@@ -100,6 +100,27 @@ Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database]
 | [HTTP, database và fakes](10-testing-developer-tools/testing-http-database-fakes.md) | feature test, invariant, fake boundary, time và queue assertions |
 | [Console, Scheduling và Process](10-testing-developer-tools/console-scheduling-process.md) | command contract, scheduler overlap, process timeout và exit code |
 
+### 11 · HTTP state và responses
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Sessions, cookies, redirects và URLs](11-http-state-and-responses/sessions-cookies-redirects-urls.md) | session lifecycle, cookie flags, flash state, signed URL và redirect contract |
+| [Response, streaming và conditional requests](11-http-state-and-responses/responses-streaming-and-conditional-requests.md) | JSON/redirect/stream/download, headers, ETag, range và memory |
+
+### 12 · Redis, Cache và Rate Limiting
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Redis, cache locks và rate limiting](12-redis-cache-rate-limiting/redis-cache-locks-and-rate-limiting.md) | store/prefix, atomic lock, limiter key/window, retry và outage behavior |
+
+### 13 · Frontend và Extensibility
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Vite, Blade và frontend adapters](13-frontend-and-extensibility/vite-blade-and-frontend-adapters.md) | manifest, asset versioning, CSP nonce, SSR/SPA boundary và progressive enhancement |
+| [Macros, contracts và Laravel Prompts](13-frontend-and-extensibility/package-macros-contracts-and-prompts.md) | extension seams, macro ownership, package contracts và CLI UX |
+| [Laravel Prompts và CLI ergonomics](13-frontend-and-extensibility/prompts-and-cli.md) | interactive input, non-interactive mode, secret masking, dry-run và exit code |
+
 ## Cách dùng catalog
 
 1. Xác định object nhận lời gọi: facade, request, response, model, builder, collection hay package class.
@@ -112,7 +133,7 @@ Catalog cố ý không lặp lại bài học về transaction/outbox, idempoten
 
 ## Phạm vi và chủ đề chưa có bài riêng
 
-Catalog bao phủ Laravel Framework và một số first-party package phổ biến; package-specific APIs được tách riêng khi semantics/provider khác nhau. Các hướng mở rộng tiếp theo có thể là đào sâu riêng **Passport/Fortify** nếu cần đi xa hơn phần nền authentication/security hiện có. Các bài hiện tại cũng không thay thế reference chuyên biệt cho từng database/queue/cache driver. Danh sách nguồn chính thức nằm trong [REFERENCES](../docs/REFERENCES.md).
+Catalog bao phủ Laravel Framework và một số first-party package phổ biến; package-specific APIs được tách riêng khi semantics/provider khác nhau. Các hướng mở rộng tiếp theo có thể là đào sâu riêng **Passport/Fortify**, **Inertia/Livewire/Folio**, **Vapor/Cloud** hoặc từng database/queue/cache driver khi repo có nhu cầu sử dụng cụ thể. Danh sách nguồn chính thức nằm trong [REFERENCES](../docs/REFERENCES.md).
 
 ## Lộ trình học liên quan
 
