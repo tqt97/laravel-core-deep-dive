@@ -37,6 +37,12 @@ Examples là các kịch bản thực hành gắn vào ứng dụng Laravel mớ
 | API resource, JSON:API và version contract | [API representation contract](api-representation-contract/README.md) | Nâng cao · Resources/JSON:API |
 | Fortify/Passport và frontend adapter boundary | [First-party auth/frontend](first-party-auth-frontend/README.md) | Nâng cao · package/browser |
 | Primary/reporting connection và read model | [Multiple connections](multi-connection-read-model/README.md) | Nâng cao · DB topology thật |
+| Config cache, worker reload và secret rotation | [Config cache deploy](config-cache-deploy/README.md) | Nâng cao · release/process lifecycle |
+| Request/query/queue/provider capacity baseline | [Capacity baseline](capacity-baseline/README.md) | Nâng cao · metrics/driver thật |
+| Retention, pruning và orphan cleanup | [Data retention pruning](data-retention-pruning/README.md) | Nâng cao · DB/storage/search |
+| Framework/package upgrade compatibility | [Upgrade compatibility](upgrade-compatibility/README.md) | Nâng cao · version matrix/rolling deploy |
+| IDOR, replay, SSRF và resource abuse | [Abuse control](abuse-control/README.md) | Nâng cao · security negative cases |
+| Skeleton, starter kit và bootstrap inventory | [Starter kit bootstrap](starter-kit-bootstrap/README.md) | Trung cấp · app/provider/asset cache |
 | Outbox relay, crash window và inbox dedupe | [Transactional outbox](outbox-relay/README.md) | Nâng cao · DB + queue broker |
 
 ## Trình tự gợi ý
