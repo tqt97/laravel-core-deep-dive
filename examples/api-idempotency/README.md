@@ -236,3 +236,15 @@ Gửi lại chính xác request: status/body giữ nguyên, header replay chuy�
 - [Reliable workflows](../../topics/10-reliable-workflows/README.md) phân biệt command idempotency, event dedupe và provider idempotency.
 - [Validation API](../../api-catalog/02-http-security/validation-and-requests.md) · [Sanctum/Passport](../../api-catalog/02-http-security/api-authentication-tokens-jwt-and-passport.md) · [Eloquent create-if-absent](../../api-catalog/01-eloquent-database/eloquent-query-and-write.md).
 - [Laravel Eloquent: retrieving or creating](https://laravel.com/docs/13.x/eloquent#retrieving-or-creating-models) · [Laravel Sanctum](https://laravel.com/docs/13.x/sanctum).
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by api idempotency. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với api idempotency, cố ý tạo same key with different payload or concurrent first write. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của api idempotency là unique constraint, cached response and conflict status. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

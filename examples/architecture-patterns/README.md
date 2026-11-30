@@ -322,3 +322,15 @@ Thêm HTTP test cho validation 422 và JSON output. Tách test resolver để x�
 ## Giới hạn
 
 Không tích hợp DB, auth, currency rounding chuẩn kế toán, địa chỉ, provider ngoài hay cache. Chạy lab theo patch Laravel 13 trong ứng dụng và ghi kết quả; không suy ra runtime correctness từ ví dụ tài liệu.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by architecture patterns. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với architecture patterns, cố ý tạo pass-through facade or hidden dependency. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của architecture patterns là dependency graph and change-scenario test. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

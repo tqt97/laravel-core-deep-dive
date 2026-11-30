@@ -12,3 +12,15 @@ So sánh explicit domain event, Eloquent observer và queued listener cho order 
 4. Kill worker giữa listener; kiểm tra retry/missing model/failure telemetry.
 
 Không coi observer là nơi duy nhất bảo vệ invariant; database constraint/use case vẫn là source of truth.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by event observer contract. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với event observer contract, cố ý tạo rollback, mass update bypass or duplicate listener. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của event observer contract là event order, commit boundary and handler idempotency. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

@@ -216,3 +216,15 @@ Kỳ vọng: request hợp lệ tạo đúng một inbox + outbox và trả 202;
 
 - [HTTP/API boundaries](../../topics/11-api-boundaries/README.md) · [Reliable workflows](../../topics/10-reliable-workflows/README.md) · [Outbox relay lab](../outbox-relay/README.md).
 - [Laravel HTTP requests](https://laravel.com/docs/13.x/requests) · [Laravel validation](https://laravel.com/docs/13.x/validation) · [Laravel database transactions](https://laravel.com/docs/13.x/database#database-transactions).
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by webhook security. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với webhook security, cố ý tạo body mutation, replay or secret rotation. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của webhook security là raw bytes, clock window, dedupe and reconcile. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

@@ -179,3 +179,15 @@ Index đầu có thể không tối ưu filter `published_at IS NOT NULL` cho m�
 - [Database/Eloquent topic](../../topics/05-database-eloquent/README.md) · [Testing strategy](../../topics/09-testing-strategy/README.md).
 - [Eloquent relationships](../../api-catalog/01-eloquent-database/eloquent-relationships-and-state.md) · [Collections/streaming](../../api-catalog/01-eloquent-database/collections-and-streaming.md) · [Pagination](../../api-catalog/01-eloquent-database/pagination-and-query-navigation.md).
 - [Laravel Eloquent eager loading](https://laravel.com/docs/13.x/eloquent-relationships#eager-loading) · [Relationship aggregates](https://laravel.com/docs/13.x/eloquent-relationships#aggregating-related-models).
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by eloquent query performance. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với eloquent query performance, cố ý tạo N+1, raw expression or wrong connection. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của eloquent query performance là SQL, bindings, query count and memory. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

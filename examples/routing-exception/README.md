@@ -134,3 +134,15 @@ Thêm test middleware để kiểm tra `X-Request-Id` được echo và correlat
 ## Giới hạn
 
 Lab bỏ qua authentication, authorization policy, rate limiting, tenancy, pagination và production error reporting. Chưa chạy trong repo này; tạo project Laravel và chạy `php artisan test` để xác minh trên PHP/runtime của bạn.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by routing exception. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với routing exception, cố ý tạo wrong renderer or sensitive error disclosure. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của routing exception là route inventory and response matrix. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

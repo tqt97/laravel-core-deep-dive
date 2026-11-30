@@ -21,3 +21,15 @@ Tạo package nhỏ có contract, adapter, service provider, config publish, com
 5. `config:cache` và `route:cache` không làm mất closure/secret/config runtime.
 
 Testbench/fake chứng minh package seam; không chứng minh mọi phiên bản Laravel hoặc deployment target tương thích.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by package testbench. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với package testbench, cố ý tạo fake passes while integration fails. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của package testbench là HTTP, database and integration assertions. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

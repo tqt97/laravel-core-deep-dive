@@ -129,3 +129,15 @@ Schema::table('users', function (Blueprint $table): void {
 
 - [Database/Eloquent](../../topics/05-database-eloquent/README.md) · [Operations/deploy](../../topics/08-operations-performance/README.md) · [Reliable workflows](../../topics/10-reliable-workflows/README.md).
 - [Schema/migrations API](../../api-catalog/01-eloquent-database/schema-migrations-and-database-introspection.md) · [Laravel migration docs](https://laravel.com/docs/13.x/migrations) · [Laravel deployment](https://laravel.com/docs/13.x/deployment).
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by zero downtime migration. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với zero downtime migration, cố ý tạo old code sees new schema or backfill lock. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của zero downtime migration là version matrix, lock timing and rollback. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

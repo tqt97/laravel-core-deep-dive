@@ -144,3 +144,15 @@ Thứ tự chính xác của global/route middleware phụ thuộc cấu hình, 
 - [Laravel Middleware](https://laravel.com/docs/13.x/middleware)
 - [Application source 13.x](https://github.com/laravel/framework/blob/13.x/src/Illuminate/Foundation/Application.php)
 - [HTTP Kernel source 13.x](https://github.com/laravel/framework/blob/13.x/src/Illuminate/Foundation/Http/Kernel.php)
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by request lifecycle. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với request lifecycle, cố ý tạo stale state or invalid transition. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của request lifecycle là correlation timeline and reset proof. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

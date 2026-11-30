@@ -110,3 +110,15 @@ Chạy `php artisan test --filter=QuoteTest`. Nếu test gọi controller trực
 - Tìm đúng source của `Container::build`/`resolveDependencies` trong `vendor` và ghi call stack debugger.
 
 Phần lược bỏ: xác thực, database, network adapter và production observability. Chưa chạy lab trong repo này; các lệnh yêu cầu PHP/Composer và ứng dụng Laravel cục bộ.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by container provider. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với container provider, cố ý tạo singleton state leak or boot-order drift. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của container provider là fresh process, resolved graph and provider order. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

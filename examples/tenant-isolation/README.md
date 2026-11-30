@@ -333,3 +333,15 @@ Nếu bật PostgreSQL RLS, làm thành extension riêng sau khi feature tests a
 - [Topic tenant isolation](../../topics/12-tenant-isolation/README.md)
 - [Chiến lược kiểm thử](../../topics/09-testing-strategy/README.md)
 - [Database concurrency lab](../database-concurrency/README.md)
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by tenant isolation. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với tenant isolation, cố ý tạo missing context in cache, job or index. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của tenant isolation là cross-tenant corpus and worker context. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

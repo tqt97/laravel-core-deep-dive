@@ -17,3 +17,15 @@ Dựng một adapter gọi provider với connect/total timeout, retry có budge
 ## Bằng chứng
 
 Ghi deadline tổng, attempt count, response class, correlation ID và final state. `Http::fake()` kiểm tra classification/orchestration; provider thật vẫn cần contract/integration test riêng.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by external service resilience. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với external service resilience, cố ý tạo slow provider or partial success. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của external service resilience là attempt budget, fake clock and compensation state. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

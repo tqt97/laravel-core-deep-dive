@@ -166,3 +166,15 @@ Thêm test dispatch chỉ sau commit bằng queue fake và transaction test phù
 ## Giới hạn
 
 Database queue phù hợp lab nhỏ, không đại diện throughput/visibility của Redis/SQS. Không có mail/filesystem/scheduler live trong lab. Exactly-once giữa DB và broker chưa được hứa; nếu cần không mất intent, triển khai transactional outbox và consumer idempotency.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by production systems. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với production systems, cố ý tạo dependency outage, backlog or deploy overlap. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của production systems là health signal, alert threshold and rollback transcript. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

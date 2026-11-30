@@ -154,3 +154,15 @@ Trong Framework 13.44.1, `flexible` dùng cache lock cho deferred refresh và so
 
 - [Cache consistency](../../topics/06-application-systems/README.md) · [Queue/retry](../../api-catalog/03-queues-events/queues-and-cache.md) · [Reliable workflows](../../topics/10-reliable-workflows/README.md).
 - [Laravel Cache: stale-while-revalidate](https://laravel.com/docs/13.x/cache#stale-while-revalidate) · [Atomic locks](https://laravel.com/docs/13.x/cache#atomic-locks).
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by cache stampede. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với cache stampede, cố ý tạo stampede, stale value or invalidation race. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của cache stampede là parallel miss timeline, TTL and origin load. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

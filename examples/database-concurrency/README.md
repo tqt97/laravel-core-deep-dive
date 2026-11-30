@@ -276,3 +276,15 @@ Nếu event/job của order không được chạy trước commit, dùng after-
 ## Lần theo mã nguồn
 
 `PlaceOrder` → `DB::transaction` → `Connection::transaction` / `ManagesTransactions` → `Product` Eloquent Builder → Query Builder lock clause → MySQL grammar/connection → `Order::create` and `Product::decrement` → commit/rollback. Pin the exact framework version under `vendor` before recording line numbers.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by database concurrency. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với database concurrency, cố ý tạo lost update, deadlock or duplicate insert. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của database concurrency là two connections, isolation and final rows. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

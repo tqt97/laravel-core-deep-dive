@@ -16,3 +16,15 @@ Diễn tập một thay đổi `display_name` → `name` trong khi release cũ, 
 ## Failure drill
 
 Kill worker giữa batch, rollback code sau expand, gửi job payload cũ và làm migration lock lâu. Ghi expected recovery, query/lock budget và phần chỉ là static guidance nếu chưa có database nhiều process.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by rolling deploy. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với rolling deploy, cố ý tạo old worker or rollback mismatch. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của rolling deploy là old/new matrix, replay and canary. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

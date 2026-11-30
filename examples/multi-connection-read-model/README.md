@@ -13,3 +13,15 @@
 5. Mô phỏng reporting DB lỗi và kiểm tra fallback/503/alert, không đọc nhầm primary vô hạn.
 
 SQLite đơn process không chứng minh replica lag hoặc cross-database atomicity; cần topology database thật để kết luận.
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by multi connection read model. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với multi connection read model, cố ý tạo replica lag or cross-connection transaction. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của multi connection read model là connection timeline and watermark. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

@@ -314,3 +314,15 @@ Trước khi chạy, chuẩn bị order fixture, queue worker và dashboard/quer
 - [Database concurrency lab](../database-concurrency/README.md) thực hành transaction/row lock.
 - [Queue và cache API](../../api-catalog/03-queues-events/queues-and-cache.md) và [Database query API](../../api-catalog/01-eloquent-database/eloquent-query-and-write.md).
 - [Laravel database transactions và locks](https://laravel.com/docs/13.x/database) · [Query Builder pessimistic locking](https://laravel.com/docs/13.x/queries#pessimistic-locking) · [Jobs and database transactions](https://laravel.com/docs/13.x/queues#jobs-and-database-transactions).
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by outbox relay. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với outbox relay, cố ý tạo duplicate relay or poison message. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của outbox relay là unique event ID, lease and reconciliation. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.

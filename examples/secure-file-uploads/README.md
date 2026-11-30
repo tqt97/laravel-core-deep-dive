@@ -203,3 +203,15 @@ Tạo policy kiểm tra owner/tenant ACL; không dựa vào UUID khó đoán. Kh
 - [Application systems](../../topics/06-application-systems/README.md) về storage lifecycle · [API boundaries](../../topics/11-api-boundaries/README.md) về authorization/serialization.
 - [File upload API](../../api-catalog/01-eloquent-database/resources-filesystem-and-db-observability.md) · [Validation](../../api-catalog/02-http-security/validation-and-requests.md) · [Outbox relay](../outbox-relay/README.md).
 - [Laravel file storage](https://laravel.com/docs/13.x/filesystem#file-uploads) · [File validation](https://laravel.com/docs/13.x/validation#validating-files) · [Temporary URLs](https://laravel.com/docs/13.x/filesystem#temporary-urls).
+
+## Thí nghiệm thực hành
+
+Bài này cô lập the mechanism described by secure file uploads. Fixture phải khai báo actor, state trước khi chạy và side effect được phép; nếu không, một lệnh “pass” không chứng minh invariant nào.
+
+## Tình huống gây lỗi
+
+Với secure file uploads, cố ý tạo traversal, polyglot file or public leak. Kiểm tra request outcome, persisted state và side effect; quyết định rõ hệ thống reject, retry, compensate hay tiếp tục với state hợp lệ.
+
+## Kết quả cần quan sát
+
+Evidence riêng của secure file uploads là MIME check, quarantine and download authorization. Reset fixture giữa các lần chạy, giữ correlation/attempt ID và phân biệt static reasoning với runtime result.
