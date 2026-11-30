@@ -18,3 +18,15 @@ Thêm field thường additive nhưng đổi nullability, enum, ordering, error 
 ## Pagination/errors
 
 Cursor cần ordering ổn định và opaque token. Error response nên có machine-readable code, request ID và field errors; message tự do không phải compatibility contract. Resource serializer không thay policy, tenant scope hoặc database constraint.
+
+## Quyết định về hợp đồng
+
+API này đáng học vì the mechanism described by resources json api and contracts. Ghi rõ input, authorization/context, representation và side-effect boundary; không dùng một happy path để suy ra contract đầy đủ.
+
+## Tình huống phản chứng
+
+Thiết kế request/fixture khiến the failure boundary of resources json api and contracts. Quyết định explicit là reject, conflict, retry, compensate hay eventual consistency; assert cả status/exception lẫn state sau request.
+
+## Bằng chứng kiểm chứng
+
+Proof riêng của resources json api and contracts là the state transition and correlation evidence for resources json api and contracts. Kiểm tra response cùng DB/cache/job/event/audit liên quan; nếu phụ thuộc version/driver, ghi matrix. Khi chưa có runtime, chỉ bàn giao recipe và expected evidence.

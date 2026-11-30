@@ -15,3 +15,15 @@ CLI prompt cần input validation, non-interactive mode, secret masking và exit
 ## Nguyên tắc mở rộng
 
 Nếu chỉ có một implementation và không có test seam, giữ code đơn giản. Nếu có nhiều adapter, đặt interface ở nơi caller cần biết và giữ provider wiring ở composition root; xem [extensibility topic](../../topics/19-extensibility-and-packages/README.md).
+
+## Quyết định về hợp đồng
+
+API này đáng học vì the mechanism described by package macros contracts and prompts. Ghi rõ input, authorization/context, representation và side-effect boundary; không dùng một happy path để suy ra contract đầy đủ.
+
+## Tình huống phản chứng
+
+Thiết kế request/fixture khiến a package provider or macro is loaded in an unexpected order. Quyết định explicit là reject, conflict, retry, compensate hay eventual consistency; assert cả status/exception lẫn state sau request.
+
+## Bằng chứng kiểm chứng
+
+Proof riêng của package macros contracts and prompts là the state transition and correlation evidence for package macros contracts and prompts. Kiểm tra response cùng DB/cache/job/event/audit liên quan; nếu phụ thuộc version/driver, ghi matrix. Khi chưa có runtime, chỉ bàn giao recipe và expected evidence.

@@ -27,3 +27,15 @@ abort_unless($ok, 429, 'Too many export requests.');
 ## Driver caveat
 
 Atomicity, TTL precision, failover và prefix phụ thuộc store. `Array`/fake giúp test flow nhưng không chứng minh Redis concurrency. Test cần phân biệt limiter store unavailable, lock timeout, cache miss và stale value.
+
+## Quyết định về hợp đồng
+
+API này đáng học vì the mechanism described by redis cache locks and rate limiting. Ghi rõ input, authorization/context, representation và side-effect boundary; không dùng một happy path để suy ra contract đầy đủ.
+
+## Tình huống phản chứng
+
+Thiết kế request/fixture khiến the lock owner dies while another request evaluates the same key. Quyết định explicit là reject, conflict, retry, compensate hay eventual consistency; assert cả status/exception lẫn state sau request.
+
+## Bằng chứng kiểm chứng
+
+Proof riêng của redis cache locks and rate limiting là the state transition and correlation evidence for redis cache locks and rate limiting. Kiểm tra response cùng DB/cache/job/event/audit liên quan; nếu phụ thuộc version/driver, ghi matrix. Khi chưa có runtime, chỉ bàn giao recipe và expected evidence.

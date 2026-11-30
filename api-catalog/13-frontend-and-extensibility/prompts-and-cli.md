@@ -23,3 +23,15 @@ if (! $this->option('force') && ! confirm('Tiếp tục ghi file?', false)) {
 ## Chọn đúng lớp
 
 Artisan command là application interface; Prompts chỉ là presentation/input adapter. Business action không nên gọi prompt trực tiếp, để HTTP/job/CLI có thể dùng cùng use case. Xem thêm [console/process API](../10-testing-developer-tools/console-scheduling-process.md) và [extensibility topic](../../topics/19-extensibility-and-packages/README.md).
+
+## Quyết định về hợp đồng
+
+API này đáng học vì the mechanism described by prompts and cli. Ghi rõ input, authorization/context, representation và side-effect boundary; không dùng một happy path để suy ra contract đầy đủ.
+
+## Tình huống phản chứng
+
+Thiết kế request/fixture khiến a non-interactive invocation receives a prompt and hangs in CI. Quyết định explicit là reject, conflict, retry, compensate hay eventual consistency; assert cả status/exception lẫn state sau request.
+
+## Bằng chứng kiểm chứng
+
+Proof riêng của prompts and cli là the state transition and correlation evidence for prompts and cli. Kiểm tra response cùng DB/cache/job/event/audit liên quan; nếu phụ thuộc version/driver, ghi matrix. Khi chưa có runtime, chỉ bàn giao recipe và expected evidence.

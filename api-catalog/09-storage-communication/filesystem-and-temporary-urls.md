@@ -27,3 +27,15 @@ $url = Storage::disk('private')->temporaryUrl(
 | `delete` | cleanup rõ ràng | DB và object storage không cùng transaction |
 
 Streaming, scoped/read-only disk và driver caveat được trình bày trong bài [Resource/Filesystem](../01-eloquent-database/resources-filesystem-and-db-observability.md). Xem scenario thực tế tại [secure upload example](../../examples/secure-file-uploads/README.md).
+
+## Quyết định về hợp đồng
+
+API này đáng học vì the mechanism described by filesystem and temporary urls. Ghi rõ input, authorization/context, representation và side-effect boundary; không dùng một happy path để suy ra contract đầy đủ.
+
+## Tình huống phản chứng
+
+Thiết kế request/fixture khiến untrusted bytes are served from a path whose visibility changed. Quyết định explicit là reject, conflict, retry, compensate hay eventual consistency; assert cả status/exception lẫn state sau request.
+
+## Bằng chứng kiểm chứng
+
+Proof riêng của filesystem and temporary urls là the state transition and correlation evidence for filesystem and temporary urls. Kiểm tra response cùng DB/cache/job/event/audit liên quan; nếu phụ thuộc version/driver, ghi matrix. Khi chưa có runtime, chỉ bàn giao recipe và expected evidence.

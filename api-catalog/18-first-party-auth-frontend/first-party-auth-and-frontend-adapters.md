@@ -15,3 +15,15 @@ Folio maps filesystem pages to routes; vẫn cần middleware/authorization và 
 ## Testing
 
 Test package config/routes/provider discovery separately from business feature tests. Browser/E2E mới chứng minh hydration/navigation; feature test mới chứng minh server policy/error contract. Fake package adapter không chứng minh browser/provider behavior.
+
+## Quyết định về hợp đồng
+
+API này đáng học vì the mechanism described by first party auth and frontend adapters. Ghi rõ input, authorization/context, representation và side-effect boundary; không dùng một happy path để suy ra contract đầy đủ.
+
+## Tình huống phản chứng
+
+Thiết kế request/fixture khiến a principal from tenant B reaches a tenant A resource after session/token state changes. Quyết định explicit là reject, conflict, retry, compensate hay eventual consistency; assert cả status/exception lẫn state sau request.
+
+## Bằng chứng kiểm chứng
+
+Proof riêng của first party auth and frontend adapters là the state transition and correlation evidence for first party auth and frontend adapters. Kiểm tra response cùng DB/cache/job/event/audit liên quan; nếu phụ thuộc version/driver, ghi matrix. Khi chưa có runtime, chỉ bàn giao recipe và expected evidence.

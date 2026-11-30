@@ -14,3 +14,15 @@ Tinker boot application, container, config và database connection thật của 
 ## Không được suy luận
 
 Một query thành công trong Tinker không chứng minh HTTP authorization, queue serialization, replica lag hay production data shape. Tinker là shell để điều tra; use case nghiệp vụ vẫn nên nằm trong application code có test và audit boundary.
+
+## Quyết định về hợp đồng
+
+API này đáng học vì the mechanism described by tinker and data inspection. Ghi rõ input, authorization/context, representation và side-effect boundary; không dùng một happy path để suy ra contract đầy đủ.
+
+## Tình huống phản chứng
+
+Thiết kế request/fixture khiến the failure boundary of tinker and data inspection. Quyết định explicit là reject, conflict, retry, compensate hay eventual consistency; assert cả status/exception lẫn state sau request.
+
+## Bằng chứng kiểm chứng
+
+Proof riêng của tinker and data inspection là the state transition and correlation evidence for tinker and data inspection. Kiểm tra response cùng DB/cache/job/event/audit liên quan; nếu phụ thuộc version/driver, ghi matrix. Khi chưa có runtime, chỉ bàn giao recipe và expected evidence.

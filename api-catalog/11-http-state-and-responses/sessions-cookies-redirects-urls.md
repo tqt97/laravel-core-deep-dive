@@ -22,3 +22,15 @@ Cookie cần kiểm tra `Secure`, `HttpOnly`, `SameSite`, domain, path và lifet
 ## Kiểm thử
 
 Assert status, `Location`, `Set-Cookie`, session state và không có open redirect. Với login/logout, kiểm tra session ID đổi, token/cookie cũ vô hiệu và intended URL chỉ thuộc allowlist khi cần.
+
+## Quyết định về hợp đồng
+
+API này đáng học vì the mechanism described by sessions cookies redirects urls. Ghi rõ input, authorization/context, representation và side-effect boundary; không dùng một happy path để suy ra contract đầy đủ.
+
+## Tình huống phản chứng
+
+Thiết kế request/fixture khiến a session rotates while a browser reuses an old cookie or redirect target. Quyết định explicit là reject, conflict, retry, compensate hay eventual consistency; assert cả status/exception lẫn state sau request.
+
+## Bằng chứng kiểm chứng
+
+Proof riêng của sessions cookies redirects urls là the state transition and correlation evidence for sessions cookies redirects urls. Kiểm tra response cùng DB/cache/job/event/audit liên quan; nếu phụ thuộc version/driver, ghi matrix. Khi chưa có runtime, chỉ bàn giao recipe và expected evidence.
