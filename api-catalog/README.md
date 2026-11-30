@@ -1,10 +1,10 @@
 # Danh mục API Laravel
 
-Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **66 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
+Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **68 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
 
 Nội dung ưu tiên Laravel **13.44.1** theo framework source `13.x`, đối chiếu ngày **29-11-2026**. Nhánh `13.x` là rolling reference; kiểm tra `composer.lock`, PHP version, database/queue/cache driver và package version của ứng dụng trước khi copy ví dụ.
 
-Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md) · [09 Storage/Communication](09-storage-communication/README.md) · [10 Testing/Developer tools](10-testing-developer-tools/README.md) · [11 HTTP state/responses](11-http-state-and-responses/README.md) · [12 Redis/cache/rate limiting](12-redis-cache-rate-limiting/README.md) · [13 Frontend/extensibility](13-frontend-and-extensibility/README.md) · [14 Local tooling](14-local-development-tooling/README.md) · [15 Search/indexing](15-search-indexing/README.md) · [16 External resilience](16-external-resilience/README.md) · [17 API representations](17-api-representations/README.md) · [18 First-party auth/frontend](18-first-party-auth-frontend/README.md) · [19 Advanced database](19-advanced-database/README.md) · [20 Configuration/secrets](20-configuration-secrets/README.md) · [21 Performance/capacity](21-performance-capacity/README.md) · [22 Data lifecycle](22-data-lifecycle/README.md) · [23 Upgrade compatibility](23-upgrade-compatibility/README.md) · [24 Security/abuse controls](24-security-abuse-controls/README.md) · [25 Application bootstrap](25-application-bootstrap/README.md).
+Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md) · [09 Storage/Communication](09-storage-communication/README.md) · [10 Testing/Developer tools](10-testing-developer-tools/README.md) · [11 HTTP state/responses](11-http-state-and-responses/README.md) · [12 Redis/cache/rate limiting](12-redis-cache-rate-limiting/README.md) · [13 Frontend/extensibility](13-frontend-and-extensibility/README.md) · [14 Local tooling](14-local-development-tooling/README.md) · [15 Search/indexing](15-search-indexing/README.md) · [16 External resilience](16-external-resilience/README.md) · [17 API representations](17-api-representations/README.md) · [18 First-party auth/frontend](18-first-party-auth-frontend/README.md) · [19 Advanced database](19-advanced-database/README.md) · [20 Configuration/secrets](20-configuration-secrets/README.md) · [21 Performance/capacity](21-performance-capacity/README.md) · [22 Data lifecycle](22-data-lifecycle/README.md) · [23 Upgrade compatibility](23-upgrade-compatibility/README.md) · [24 Security/abuse controls](24-security-abuse-controls/README.md) · [25 Application bootstrap](25-application-bootstrap/README.md) · [26 Queue orchestration](26-queue-orchestration/README.md) · [27 Events/observers](27-events-observers/README.md).
 
 ## Mục lục
 
@@ -198,6 +198,18 @@ Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database]
 | Bài viết | Trọng tâm |
 | --- | --- |
 | [Bootstrap, providers và starter kit boundaries](25-application-bootstrap/bootstrap-providers-and-starter-kit-boundaries.md) | `bootstrap/app.php`, provider lifecycle, middleware, auth UI, Vite và cache artifact |
+
+### 26 · Queue orchestration
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Chains, batches và workflow state](26-queue-orchestration/chains-batches-and-workflow-state.md) | `Bus::chain`, `Bus::batch`, progress, cancel, failures, retry và idempotency |
+
+### 27 · Events và observers
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Model events, observers và dispatch](27-events-observers/model-events-observers-and-dispatch.md) | lifecycle hooks, quiet operations, after-commit, listener ordering và side effects |
 
 ## Cách dùng catalog
 
