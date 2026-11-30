@@ -37,6 +37,7 @@
 - [HTTP Responses](https://laravel.com/docs/13.x/responses) · [Redirects](https://laravel.com/docs/13.x/redirects) · [URLs](https://laravel.com/docs/13.x/urls) · [Redis](https://laravel.com/docs/13.x/redis) · [Laravel Prompts](https://laravel.com/docs/13.x/prompts)
 - [Vite](https://laravel.com/docs/13.x/vite) · [Inertia](https://inertiajs.com/) · [Livewire](https://livewire.laravel.com/docs) · [Folio](https://laravel.com/docs/13.x/folio) · [Deployment](https://laravel.com/docs/13.x/deployment)
 - [Sail](https://laravel.com/docs/13.x/sail) · [Tinker](https://laravel.com/docs/13.x/artisan#tinker) · [Pint](https://laravel.com/docs/13.x/pint) · [Dusk](https://laravel.com/docs/13.x/dusk) · [Envoy](https://laravel.com/docs/13.x/envoy) · [Scout](https://laravel.com/docs/13.x/scout)
+- [Eloquent Resources](https://laravel.com/docs/13.x/eloquent-resources) · [Fortify](https://laravel.com/docs/13.x/fortify) · [Passport](https://laravel.com/docs/13.x/passport) · [Folio](https://laravel.com/docs/13.x/folio) · [Database connections](https://laravel.com/docs/13.x/database#using-multiple-database-connections)
 - [PHP Reflection](https://www.php.net/manual/en/book.reflection.php) · [PHP Attributes](https://www.php.net/manual/en/language.attributes.php) · [PHP Generators](https://www.php.net/manual/en/language.generators.overview.php) · [Composer autoload](https://getcomposer.org/doc/01-basic-usage.md#autoloading)
 
 ## Laravel 12.x — tham chiếu tương thích

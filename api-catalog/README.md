@@ -1,10 +1,10 @@
 # Danh mục API Laravel
 
-Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **54 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
+Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **60 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
 
 Nội dung ưu tiên Laravel **13.44.1** theo framework source `13.x`, đối chiếu ngày **29-11-2026**. Nhánh `13.x` là rolling reference; kiểm tra `composer.lock`, PHP version, database/queue/cache driver và package version của ứng dụng trước khi copy ví dụ.
 
-Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md) · [09 Storage/Communication](09-storage-communication/README.md) · [10 Testing/Developer tools](10-testing-developer-tools/README.md) · [11 HTTP state/responses](11-http-state-and-responses/README.md) · [12 Redis/cache/rate limiting](12-redis-cache-rate-limiting/README.md) · [13 Frontend/extensibility](13-frontend-and-extensibility/README.md) · [14 Local tooling](14-local-development-tooling/README.md) · [15 Search/indexing](15-search-indexing/README.md) · [16 External resilience](16-external-resilience/README.md).
+Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database](01-eloquent-database/README.md) · [02 HTTP/Security](02-http-security/README.md) · [03 Queue/Events](03-queues-events/README.md) · [04 Content/Presentation](04-content-presentation/README.md) · [05 Runtime/Operations](05-runtime-operations/README.md) · [06 First-party packages](06-first-party-packages/README.md) · [07 Laravel 13 additions](07-laravel-13-additions/README.md) · [08 Core runtime/helpers](08-core-runtime-apis/README.md) · [09 Storage/Communication](09-storage-communication/README.md) · [10 Testing/Developer tools](10-testing-developer-tools/README.md) · [11 HTTP state/responses](11-http-state-and-responses/README.md) · [12 Redis/cache/rate limiting](12-redis-cache-rate-limiting/README.md) · [13 Frontend/extensibility](13-frontend-and-extensibility/README.md) · [14 Local tooling](14-local-development-tooling/README.md) · [15 Search/indexing](15-search-indexing/README.md) · [16 External resilience](16-external-resilience/README.md) · [17 API representations](17-api-representations/README.md) · [18 First-party auth/frontend](18-first-party-auth-frontend/README.md) · [19 Advanced database](19-advanced-database/README.md).
 
 ## Mục lục
 
@@ -141,6 +141,27 @@ Mỗi nhóm có README riêng để tra theo mục tiêu: [01 Eloquent/Database]
 | --- | --- |
 | [HTTP resilience](16-external-resilience/http-resilience-timeouts-retries.md) | deadline, transient classification, backoff/jitter, bulkhead và ambiguous result |
 | [Webhook signatures và reconciliation](16-external-resilience/webhook-signatures-replay-and-reconciliation.md) | raw bytes, timestamp, inbox, idempotency, ACK và recovery |
+
+### 17 · API representations
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Resources, JSON:API và contract evolution](17-api-representations/resources-json-api-and-contracts.md) | allowlist, includes, sparse fields, pagination, errors và compatibility |
+
+### 18 · First-party auth và frontend
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [First-party auth và frontend adapters](18-first-party-auth-frontend/first-party-auth-and-frontend-adapters.md) | Fortify, Passport, Folio, Inertia, Livewire và lifecycle boundaries |
+| [Fortify và Passport lifecycle](18-first-party-auth-frontend/fortify-and-passport-lifecycle.md) | auth actions, MFA/reset, OAuth clients, token expiry/revoke và scopes |
+| [Folio, Inertia và Livewire lifecycle](18-first-party-auth-frontend/folio-inertia-livewire.md) | route discovery, props, round-trip state, authorization và testing |
+
+### 19 · Advanced database access
+
+| Bài viết | Trọng tâm |
+| --- | --- |
+| [Advanced Query Builder và connections](19-advanced-database/advanced-query-builder-and-connections.md) | raw SQL, expressions, multiple connections, read/write split và replica lag |
+| [Transactions, read replicas và consistency](19-advanced-database/transactions-and-read-replicas.md) | transaction scope, retry, sticky read, multiple DB và reconciliation |
 
 ## Cách dùng catalog
 
