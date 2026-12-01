@@ -1,52 +1,113 @@
 # Eloquent: casts, accessors, scopes và query hooks
 
-> Tham chiếu Laravel 13.x, đối chiếu docs chính thức ngày 29-11-2026. Các ví dụ chưa chạy; casts không thay input validation, encryption key management hay database constraints.
+> [!NOTE]
+> Laravel 13.44.1 · Đối chiếu ngày 29-11-2026. Ví dụ trong bài chưa chạy trong ứng dụng của repo.
 
-## 1. Attribute casts: biểu diễn dữ liệu khi đọc/ghi
+> [!IMPORTANT]
+> Mỗi card phân biệt rõ model cast, query cast, Eloquent scope và query hook. Các ví dụ cần được kiểm tra lại với PHP, composer.lock, database driver và schema thật trước khi áp dụng.
+
+## Mục lục
+
+- [Bảng tổng quan API](#bang-tong-quan-api)
+- [Attribute casts](#attribute-casts)
+- [Accessor và mutator](#accessor-va-mutator)
+- [Query-time casts](#query-time-casts)
+- [Local scope](#local-scope)
+- [Global scope](#global-scope)
+- [Soft delete](#soft-delete)
+- [withAttributes](#withattributes)
+- [Mass assignment và strictness](#mass-assignment-va-strictness)
+- [afterQuery](#afterquery)
+- [So sánh API gần nghĩa](#so-sanh-api-gan-nghia)
+- [Tham khảo](#tham-khao)
+
+## Bảng tổng quan API
+
+| API | Vai trò | Không nên dùng khi |
+| --- | --- | --- |
+| `array`, `AsArrayObject` | Chuyển JSON attribute thành cấu trúc PHP | Cần schema/domain validation nhiều field |
+| `AsCollection`, `AsEnumCollection` | Hydrate JSON thành Collection hoặc enum collection | Dữ liệu legacy chưa đảm bảo backed value |
+| `AsVector` | Map vector column với PHP representation | Database/index chưa hỗ trợ vector hoặc dimension chưa ổn định |
+| `hashed` | Hash một chiều khi ghi attribute | Cần decrypt hoặc gửi lại plaintext |
+| `Attribute::make` | Get/set representation của model attribute | Cần query, authorization hoặc I/O |
+| `withCasts` | Cast tạm cho expression/legacy column | Field luôn cần cùng cast lâu dài |
+| `#[Scope]` | Compose predicate trên Eloquent Builder | Muốn thay policy/authorization |
+| `withoutGlobalScope(s)` | Bypass default query constraint trong flow được authorize | Endpoint tenant thông thường |
+| SoftDeletes APIs | Mở row deleted, restore hoặc force delete | Chưa có retention, policy và audit |
+| `withAttributes` | Vừa lọc relation vừa đặt default khi create | Chỉ muốn lọc query, không muốn đổi payload tạo |
+| `fill`, `forceFill`, `shouldBeStrict` | Kiểm soát mass assignment và lỗi programming | Tin tưởng payload client hoặc bật strictness không có rollout |
+| `afterQuery` | Post-process result sau query | Cần filter, pagination hoặc invariant chạy trong SQL |
+
+## Attribute casts
+
+#### `array` và `AsArrayObject`
 
 ```php
 protected function casts(): array
 {
     return [
         'metadata' => 'array',
-        'status' => OrderStatus::class,
-        'is_enabled' => 'boolean',
-        'secret_note' => 'encrypted',
-        'placed_at' => 'immutable_datetime',
+        'options' => AsArrayObject::class,
     ];
 }
+
+$order->metadata = ['source' => 'import'];
+$order->options['priority'] = 'high';
+$order->save();
+// Output: metadata đọc về array; options đọc về AsArrayObject và dirty state được theo dõi.
 ```
 
-| Cast | Giá trị trong PHP | Lưu ý |
-| --- | --- | --- |
-| `array` / `AsArrayObject` | Mảng hoặc object mutable | JSON encode/decode; schema và validation vẫn do app/DB đảm nhiệm |
-| `boolean`, `integer`, `decimal:2` | Scalar chuyển kiểu | `decimal` thường trả string để giữ scale; kiểm tra precision tiền tệ |
-| `date`, `datetime`, `immutable_datetime` | Carbon date object | Timezone/serialization cần nhất quán; ưu tiên UTC trong storage |
-| `Enum::class` | Enum case | DB value phải map đúng backed value; dữ liệu cũ không hợp lệ có thể gây lỗi khi đọc |
-| `encrypted` / `encrypted:array` | Plain value sau khi giải mã | Ciphertext dài hơn, không query/sort/index theo plaintext; key rotation cần kế hoạch |
-| `AsCollection`, `AsEnumCollection` | Collection / collection enum | Chỉ dùng khi thao tác collection cần thiết; thiết kế JSON schema rõ |
-| `hashed` | Hash khi gán | Không thể đọc lại plaintext; password chuyên biệt nên dùng `Hash::make`/`Hash::check` |
-| `AsVector::class` (Laravel 13) | Vector DB thành `array<float>`; nhận array/`Arrayable` khi gán | PostgreSQL `pgvector` hoặc MariaDB 11.7+; chiều vector phải khớp column/index/model |
+**Bản chất.** Cast `array` giải mã JSON thành array PHP. `AsArrayObject` giữ object mutable để thay đổi phần tử có thể được Eloquent nhận diện khi lưu.
 
-### Nullable JSON casts: JSON `null` và SQL `NULL`
+**Khi dùng.** Chọn `array` cho payload đọc/ghi đơn giản; chọn `AsArrayObject` khi code cần mutate nested key mà không muốn gán lại toàn bộ attribute.
 
-`AsCollection::class` / `AsArrayObject::class` giữ behavior cũ khi gán `null`: có thể lưu JSON document `null`, không phải SQL `NULL`. Laravel 13 cho phép chọn native SQL null bằng factory method:
+> [!NOTE]
+> Oracle: mutate nested key rồi `save()` phải tạo JSON mới đúng; SQL `NULL`, JSON `null` và key không tồn tại phải có assertion riêng nếu API expose ba trạng thái này.
+
+> [!WARNING]
+> JSON `null` và SQL `NULL` không luôn có cùng semantics. Chốt representation trước khi dùng `whereNull`, unique index hoặc partial index.
+
+#### `AsCollection`
 
 ```php
 protected function casts(): array
 {
-    return [
-        'options' => AsCollection::nullable(),
-        'metadata' => AsArrayObject::nullable(),
-    ];
+    return ['tags' => AsCollection::class];
 }
+
+$order->tags = collect(['vip', 'priority']);
+$order->save();
+// Output: tags được serialize thành JSON và hydrate lại thành Collection.
 ```
 
-Khác biệt quan trọng khi `whereNull()`, unique/partial index và query JSON. Chọn representation nhất quán cho model và kiểm kê dữ liệu cũ trước khi đổi cast; đổi code không tự migrate JSON text `null` thành SQL NULL.
+**Bản chất.** `AsCollection` chuyển JSON array thành `Collection` khi hydrate và serialize Collection về JSON khi ghi; item bên trong vẫn là scalar/array theo dữ liệu nguồn.
 
-Casts không validate input. Khi bulk update bằng Query Builder, Eloquent casts/mutators không chạy giống gán attribute rồi `save()`. Nếu cast enum/ciphertext phải được áp dụng, dùng model path hoặc tạo payload đã encode tường minh.
+**Khi dùng.** Dùng khi muốn API Collection (`map`, `filter`, `unique`) trên attribute JSON nhưng không cần enum validation cho từng item; dùng `array` nếu boundary cần cấu trúc PHP đơn giản hơn.
 
-### Vector cast `AsVector`
+> [!NOTE]
+> Mutation nested phải được serialize đúng sau `save()`; nếu item có schema/domain invariant, validate từng item trước khi ghi vì `AsCollection` không tự biến payload thành enum/value object.
+
+#### `AsEnumCollection`
+
+```php
+protected function casts(): array
+{
+    return ['states' => AsEnumCollection::of(OrderState::class)];
+}
+
+$order->states = collect([OrderState::Paid]);
+$order->save();
+// Output: states hydrate thành Collection<OrderState>; backed value lạ có thể fail khi đọc.
+```
+
+**Bản chất.** `AsEnumCollection` map từng phần tử JSON qua backed enum khi hydrate và ghi lại enum value khi serialize; nó tạo coupling giữa dữ liệu lưu trữ và tập enum.
+
+**Khi dùng.** Dùng khi mọi state hợp lệ phải nằm trong enum và migration dữ liệu có kế hoạch; không dùng cho JSON metadata tự do hoặc dữ liệu legacy chưa kiểm kê.
+
+> [!WARNING]
+> Trước khi rollout, phải kiểm kê backed value cũ. Một value lạ có thể làm query hydrate thất bại; policy phải chọn fail, quarantine hoặc migrate rõ ràng.
+
+#### `AsVector`
 
 ```php
 use Illuminate\Database\Eloquent\Casts\AsVector;
@@ -55,11 +116,42 @@ protected function casts(): array
 {
     return ['embedding' => AsVector::class];
 }
+
+$document->embedding = [0.12, -0.04, 0.88];
+$document->save();
+// Output: vector được ghi/đọc theo vector representation; dimension phải khớp column/index.
 ```
 
-Cast đọc vector column thành array số thực và chấp nhận array hoặc `Arrayable` khi gán. Nó chỉ chuyển representation; không validate dimension, model embedding, normalize vector hay bảo đảm index/metric phù hợp. Khớp dimension ở migration, embedding provider và query; với MariaDB, dùng framework patch mới để có vector binding semantics đã sửa.
+**Bản chất.** `AsVector` chỉ chuyển representation giữa PHP và vector column. Nó không tạo embedding, normalize vector hay quyết định metric similarity.
 
-## 2. Accessor và mutator với `Attribute`
+**Khi dùng.** Dùng khi database và index đã hỗ trợ vector, dimension là invariant của domain và query layer đã thống nhất metric.
+
+> [!IMPORTANT]
+> Kiểm tra đồng thời dimension của embedding provider, column, index và query. Array hợp lệ về PHP vẫn có thể bị database từ chối hoặc cho similarity sai.
+
+#### `hashed`
+
+```php
+protected function casts(): array
+{
+    return ['invite_code' => 'hashed'];
+}
+
+$user->invite_code = 'one-time-code';
+$user->save();
+// Output: database lưu hash; đọc lại không thể khôi phục invite_code plaintext.
+```
+
+**Bản chất.** `hashed` là chuyển đổi một chiều khi ghi. Nó phù hợp với giá trị chỉ cần verify, không phù hợp với secret cần gửi lại hoặc decrypt.
+
+**Khi dùng.** Dùng cho one-way secret; dùng `Hash` cho password và `Crypt`/encrypted cast cho dữ liệu cần khôi phục.
+
+> [!WARNING]
+> Không dùng `hashed` cho token OAuth, API key hoặc dữ liệu cần gửi lại provider.
+
+## Accessor và mutator
+
+#### `Attribute::make`
 
 ```php
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -67,30 +159,45 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 protected function displayName(): Attribute
 {
     return Attribute::make(
-        get: fn (string $value) => trim($value),
-        set: fn (string $value) => trim($value),
+        get: fn (?string $value) => trim((string) $value),
+        set: fn (string $value) => ['display_name' => trim($value)],
     );
 }
+
+$user->display_name = '  Linh  ';
+$user->save();
+// Output: giá trị lưu đã trim; đọc attribute trả về representation đã chuẩn hóa.
 ```
 
-- Accessor đổi cách đọc attribute; mutator đổi cách gán/lưu.
-- Accessor tính từ nhiều cột phải bảo đảm các cột đó đã select; query chỉ lấy `id` có thể làm accessor trả dữ liệu sai.
-- Accessor có thể được cache cho object/value object; đừng trả mutable object mà không hiểu cache/sync behavior.
-- Đừng thêm query DB trong accessor: serialize nhiều model sẽ biến accessor thành N+1 khó thấy.
-- Trường hợp một attribute dẫn xuất không nên persisted, cân nhắc `$appends`/Resource tùy API contract; không expose tự động dữ liệu nhạy cảm.
+**Bản chất.** `Attribute::make` định nghĩa get/set ở model boundary. Accessor có thể chạy khi serialize, còn mutator có thể chạy trong mass assignment.
 
-## 3. Query-time casts
+**Khi dùng.** Dùng cho representation hoặc normalization cục bộ; đưa validation nhiều field, authorization, query và external I/O ra use case/service.
+
+> [!NOTE]
+> Accessor chạy hàng nghìn lần trong list/serializer có thể tạo chi phí lớn; không gọi service hoặc query ẩn trong accessor.
+
+## Query-time casts
+
+#### `withCasts`
 
 ```php
 $events = Event::query()
     ->select(['id', 'payload_json'])
     ->withCasts(['payload_json' => 'array'])
     ->get();
+// Output: payload_json chỉ được cast cho result của query này; model cast cố định không đổi.
 ```
 
-`withCasts` áp cast tạm trên query result khi schema legacy/cột expression chưa có model cast ổn định. Đây là cách diễn giải giá trị lúc đọc, không đổi database type hay validation write. Dùng model-level cast nếu đó là semantics cố định của field.
+**Bản chất.** `withCasts` thay cách hydrate expression, alias hoặc legacy column trong query hiện tại. Nó không đổi schema và không tự áp dụng cho write path.
 
-## 4. Local scopes và composable query
+**Khi dùng.** Dùng cho computed select hoặc migration chuyển tiếp; nếu field luôn cần cast, chuẩn hóa ở model hoặc scope có tên.
+
+> [!NOTE]
+> Cast chỉ sống trên query hiện tại; cùng column được đọc bằng query khác sẽ trở lại representation của model. Nếu serializer/phần ghi đều cần cast đó, test hai query path và chuyển contract về model cast thay vì phụ thuộc `withCasts()`.
+
+## Local scope
+
+#### `#[Scope]`
 
 ```php
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -103,108 +210,253 @@ protected function visibleTo(Builder $query, User $actor): void
         ->where('status', 'published');
 }
 
-$posts = Post::query()->visibleTo($actor)->latest()->paginate(20);
+$posts = Post::query()->visibleTo($actor)->latest()->get();
+// Output: Builder được compose tenant/status predicate; query chỉ chạy ở get().
 ```
 
-Local scope đóng gói predicate có thể compose; scope nên thêm query constraints và tránh thực thi query/side effect. Scope truyền actor rõ ràng giúp tránh phụ thuộc global auth state trong CLI/job. Với Laravel 13, `#[Scope]` đánh dấu method scope; đối chiếu version nếu hỗ trợ Laravel 12.
+**Bản chất.** `#[Scope]` đăng ký method compose predicate trên Eloquent Builder. Scope không execute query và không phải authorization.
 
-Scopes không phải authorization hoàn chỉnh. Endpoint vẫn cần policy; query phải áp scope trên mọi list/export/binding path. Tránh `orWhere` không nhóm vì scope/global condition có thể làm thay đổi logic Boolean.
+**Khi dùng.** Dùng cho điều kiện tái sử dụng có input rõ như tenant/status; policy vẫn phải kiểm tra actor ở boundary.
 
-## 5. Global scopes và bỏ scope có kiểm soát
+> [!WARNING]
+> Scope không tự bảo vệ mọi path. Binding, export và raw query phải áp cùng tenant invariant nếu đó là yêu cầu bảo mật.
 
-Global scope tự thêm điều kiện vào mọi query của model; soft deletes là ví dụ phổ biến. Có thể bỏ scope:
+#### `orWhere` trong scope
 
 ```php
-$allTenants = Post::withoutGlobalScope(TenantScope::class)->get();
-$includingTrashed = Post::withTrashed()->get();
+$posts = Post::query()
+    ->visibleTo($actor)
+    ->where(fn ($query) =>
+        $query->where('featured', true)
+            ->orWhere('author_id', $actor->id)
+    )
+    ->get();
+// Output: OR được group; predicate tenant/status của scope vẫn áp dụng bên ngoài group.
 ```
 
-`withoutGlobalScope(s)` / `withoutGlobalScopes()` là escape hatch nguy hiểm nếu scope giữ tenant/security boundary. Bao trong service có quyền cao, authorize actor và giới hạn điều kiện rõ; đừng dựa global scope duy nhất để bảo vệ dữ liệu giữa tenant.
+**Bản chất.** `orWhere` không tự biết ranh giới của global/local scope. Nếu không group, nhánh OR có thể nới lỏng điều kiện tenant hoặc trạng thái.
 
-### Soft delete: restore và force delete
+**Khi dùng.** Luôn group OR trong closure và viết test cross-tenant cho cả nhánh true/false.
+
+> [!IMPORTANT]
+> Kiểm tra SQL grouping bằng test có nhiều tenant; lỗi này thường trả dữ liệu sai mà happy-path một tenant không phát hiện.
+
+## Global scope
+
+#### `withoutGlobalScope` và `withoutGlobalScopes`
+
+```php
+$allTenants = Post::withoutGlobalScope(TenantScope::class)
+    ->whereKey($postId)
+    ->firstOrFail();
+// Output: query bypass TenantScope; caller chịu trách nhiệm authorization và tenant boundary.
+```
+
+**Bản chất.** API loại bỏ một hoặc nhiều global scope khỏi Builder hiện tại. Nó không xóa scope khỏi model và không khôi phục authorization.
+
+**Khi dùng.** Chỉ dùng trong maintenance/admin flow đã authorize, kèm điều kiện bổ sung và audit reason rõ ràng.
+
+> [!WARNING]
+> Đây là escape hatch bảo mật. Không expose `withoutGlobalScope(s)` trực tiếp qua request parameter.
+
+## Soft delete
+
+#### `withTrashed()`
+
+```php
+$posts = Post::withTrashed()->whereKey($postId)->get();
+// Output: query có thể trả cả row active và row soft-deleted.
+```
+
+**Bản chất.** `withTrashed()` bỏ global soft-delete filter trong query hiện tại; nó không restore row và không bypass authorization.
+
+**Khi dùng.** Dùng cho admin/audit/reconciliation cần nhìn cả active và deleted row; giữ tenant/policy scope riêng.
+
+> [!WARNING]
+> Nếu serialize kết quả của `withTrashed()`, phải phân biệt deleted state để không đưa row đã xóa mềm vào response bình thường.
+
+#### `onlyTrashed()`
 
 ```php
 $deleted = Post::onlyTrashed()->whereKey($postId)->firstOrFail();
-$deleted->restore();
-
-$deleted->forceDelete(); // xóa hẳn, không thể khôi phục bằng restore()
+// Output: chỉ row có deleted_at khác NULL được chọn; row active không match.
 ```
 
-`withTrashed()` gồm cả row đã xóa mềm; `onlyTrashed()` chỉ lấy chúng. `restore()` đưa row về trạng thái active và phát model lifecycle phù hợp. `forceDelete()`/`forceDestroy()` là thao tác destructive; authorize riêng, audit nếu cần và tránh expose qua mass assignment.
+**Bản chất.** `onlyTrashed()` thay soft-delete scope bằng điều kiện chỉ lấy row đã xóa mềm.
 
-Khi cần “tìm hoặc tạo, đồng thời khôi phục nếu đang trashed”, scope cung cấp hai macro trên Eloquent Builder:
+**Khi dùng.** Dùng cho restore queue, recycle bin hoặc retention report; authorization vẫn phải kiểm tra riêng.
+
+> [!NOTE]
+> Nếu row không match, `firstOrFail()` trả not-found dù row active có thể tồn tại; chọn `withTrashed()` nếu UI cần phân biệt hai trạng thái.
+
+#### `restore()`
+
+```php
+$deleted = Post::onlyTrashed()->whereKey($postId)->firstOrFail();
+$restored = $deleted->restore();
+// Output: deleted_at được đưa về NULL và restore lifecycle/event có thể chạy; bool cho biết persistence result.
+```
+
+**Bản chất.** `restore()` chuyển một model soft-deleted về active state; nó không khôi phục object storage hoặc side effect ngoài DB.
+
+**Khi dùng.** Dùng cho workflow restore có policy, audit và conflict handling rõ ràng.
+
+> [!WARNING]
+> Restore có thể va vào unique constraint hoặc business state hiện tại; xử lý conflict và rebuild search/cache thay vì coi `true` là toàn bộ workflow đã hoàn tất.
+
+#### `forceDelete()`
+
+```php
+$deleted = Post::onlyTrashed()->whereKey($postId)->firstOrFail();
+$deleted->forceDelete();
+// Output: row bị xóa vật lý; soft-delete restore không thể khôi phục nữa.
+```
+
+**Bản chất.** `forceDelete()` bỏ qua soft-delete và xóa row khỏi database theo delete lifecycle của model.
+
+**Khi dùng.** Chỉ dùng sau retention/policy check và khi đã có kế hoạch xử lý child rows, object storage, search index và audit.
+
+> [!WARNING]
+> `forceDelete()` không rollback side effect ngoài DB; cần cleanup/outbox và test orphan nếu domain có dữ liệu liên kết.
+
+#### `restoreOrCreate()`
 
 ```php
 $member = Member::query()->restoreOrCreate(
     ['account_id' => $accountId, 'email' => $email],
     ['name' => $name],
 );
+// Output: row active được tìm hoặc row soft-deleted được restore.
 
-// Thử insert trước; nếu unique conflict thì truy vấn cả row đã soft-delete rồi restore.
+```
+
+**Bản chất.** `restoreOrCreate()` dùng read/restore trước khi tạo row mới theo attributes; nó phụ thuộc soft-delete scope và unique key.
+
+**Khi dùng.** Dùng khi row soft-deleted phải được phục hồi nếu business key đã tồn tại; không coi values là update đầy đủ cho row active.
+
+> [!NOTE]
+> Unique index phải bao phủ business key thực tế; nếu soft-deleted row vẫn tham gia uniqueness, kiểm tra partial/index strategy của database.
+
+#### `createOrRestore()`
+
+```php
 $member = Member::query()->createOrRestore(
     ['account_id' => $accountId, 'email' => $email],
     ['name' => $name],
 );
+// Output: thử insert trước; unique conflict mới tìm và restore row soft-deleted phù hợp.
 ```
 
-`restoreOrCreate()` đi theo hướng đọc trước (`withTrashed` + `firstOrCreate`); `createOrRestore()` thử tạo trước (`createOrFirst`) rồi xử lý unique conflict. Cả hai khôi phục model được tìm thấy. `values` dùng cho nhánh tạo; đừng kỳ vọng nó cập nhật các cột của model đã tồn tại/được restore. Đặt unique index đúng business key, vì macro không tự loại bỏ race hay thay thế chính sách xử lý bản ghi trùng.
+**Bản chất.** `createOrRestore()` ưu tiên create-first rồi xử lý unique conflict bằng cách tìm/restore row đã xóa mềm; conflict từ constraint khác không được coi là duplicate hợp lệ.
 
-`Prunable` gọi `prunable()` để chọn rows và xóa từng model theo lifecycle; `MassPrunable` xóa bulk, nhanh hơn nhưng không hydrate/phát event cho từng model. Scheduled pruning cần runbook, dry-run/retention policy và kiểm soát foreign keys.
+**Khi dùng.** Dùng khi concurrent insert là đường bình thường và database có unique index đúng business key.
 
-## 6. Pending attributes qua relation scope
+> [!WARNING]
+> Nếu conflict đến từ unique index khác hoặc scope che row cũ, fallback restore có thể không tìm được canonical record; log/propagate lỗi thay vì nuốt mọi `QueryException`.
+
+## `withAttributes`
+
+#### `withAttributes`
 
 ```php
 public function drafts(): HasMany
 {
-    return $this->hasMany(Post::class)->withAttributes([
-        'status' => 'draft',
-    ]);
+    return $this->hasMany(Post::class)
+        ->withAttributes(['status' => 'draft']);
 }
 
 $draft = $user->drafts()->create(['title' => 'Bản nháp']);
+// Output: relation lọc status=draft và model mới nhận status=draft khi tạo.
 ```
 
-`withAttributes` thêm điều kiện truy vấn tương ứng và điền các giá trị đó vào model tạo qua relation. Khác `where`: condition có thể trở thành default creation attributes. Không dùng như authorization; client vẫn không nên quyết định tenant/status hệ thống.
+**Bản chất.** `withAttributes` vừa thêm điều kiện query relation vừa dùng attributes đó làm default khi tạo qua relation; nó khác `where` chỉ lọc.
 
-## 7. Mass assignment và strictness
+**Khi dùng.** Dùng cho relation có invariant mặc định như draft; không dùng khi filter không nên ảnh hưởng payload tạo.
+
+> [!NOTE]
+> `withAttributes` không phải authorization. Tenant/status nhạy cảm vẫn phải được đặt ở server-side use case.
+
+## Mass assignment và strictness
+
+#### `fill()`
 
 ```php
-// Trong provider khi bootstrap (ví dụ strict ở local/test):
 Model::shouldBeStrict(! app()->isProduction());
 
-// Trong use case, chỉ đưa validated allowlist vào model:
 $post->fill($request->safe()->only(['title', 'body']));
 $post->save();
+// Output: chỉ allowlist đã validate được gán; strict mode có thể lộ discarded/missing/lazy attribute.
 ```
 
-`$fillable`/`$guarded` quyết định mass assignment; `forceFill` bỏ qua guard và nên giới hạn ở code tin cậy. Strictness bật các guard như lazy-loading, access attribute thiếu và silently discarded attributes, hữu ích để lộ bug trong dev/test. Không nên bật máy móc trên production nếu exception handling/legacy model chưa sẵn sàng.
+**Bản chất.** `fill()` mass-assign attributes nhưng tôn trọng `$fillable`/`$guarded`; nó không tự validate format, authorization hoặc business invariant.
 
-## 8. `afterQuery` và bước xử lý hậu truy vấn
+**Khi dùng.** Dùng với `$request->safe()` hoặc DTO allowlist; sau đó vẫn cần policy/constraint trước khi save.
 
-Laravel 13 có query builder `afterQuery($callback)` để xử lý kết quả sau khi query trả về; callback nhận result và trả result tiếp. Dùng cho biến đổi kỹ thuật dùng lại, không đặt domain rule/authorization hoặc query bổ sung theo từng model trong hook.
+> [!WARNING]
+> Field bị discard có thể làm caller tưởng đã ghi thành công; bật strictness trong test và assertion trên attributes trước khi persist.
+
+#### `forceFill()`
+
+```php
+$post->forceFill(['system_flag' => true])->save();
+// Output: field được gán dù bị mass-assignment guard; chỉ server-controlled code được gọi path này.
+```
+
+**Bản chất.** `forceFill()` bypass `$fillable`/`$guarded` trong lần gán hiện tại; nó không bypass database constraint hay authorization policy.
+
+**Khi dùng.** Dùng cho field hệ thống trong service nội bộ; không truyền attributes trực tiếp từ request.
+
+> [!WARNING]
+> Nếu input client chạm tới `forceFill()`, mass-assignment có thể thành privilege escalation; giữ method trong boundary trusted và test field allowlist.
+
+#### `Model::shouldBeStrict()`
+
+```php
+Model::shouldBeStrict(! app()->isProduction());
+// Output: local/test có thể throw hoặc report khi discarded attribute, lazy loading hay missing attribute xảy ra.
+```
+
+**Bản chất.** `shouldBeStrict()` bật các guard phát hiện lỗi programming theo cấu hình môi trường; nó không tự sửa dữ liệu hoặc validation.
+
+**Khi dùng.** Bật ở test/local để phát hiện contract sai trước production; chọn handler production không làm hỏng response ngoài ý muốn.
+
+> [!NOTE]
+> Strictness thay đổi failure behavior theo environment; test cả path production nếu ứng dụng có handler khác cho violation.
+
+## `afterQuery`
+
+#### `afterQuery`
 
 ```php
 $posts = Post::query()
-    ->afterQuery(fn ($posts) => $posts->filter(fn (Post $post) => $post->is_public))
+    ->afterQuery(fn ($posts) =>
+        $posts->filter(fn (Post $post) => $post->is_public)
+    )
     ->get();
+// Output: filter chạy sau database; row private vẫn đã được đọc/hydrate.
 ```
 
-Lọc trong `afterQuery` chạy sau query: database vẫn đọc các row bị loại, paginator/count/aggregate có thể không phản ánh collection đã biến đổi, và query semantics khó thấy khi đọc call-site. Ưu tiên `where` SQL cho điều kiện lọc; dùng hook chỉ khi thật sự cần post-processing.
+**Bản chất.** `afterQuery` chạy sau query/hydration trên result path. Nó không thay `where`, count, pagination hoặc invariant cần thực thi trong SQL.
 
-## Chọn nhanh
+**Khi dùng.** Dùng cho post-processing kỹ thuật dùng lại; không authorize, mutate domain state hoặc query thêm theo từng model trong callback.
 
-| Ý định | API | Đừng nhầm với |
+> [!WARNING]
+> Nếu filter có thể biểu đạt bằng SQL, đặt nó trước terminal query. `afterQuery` có thể làm pagination/count và memory cost sai với kỳ vọng.
+
+## So sánh API gần nghĩa
+
+| API | Khi dùng | Khác biệt cần nhớ |
 | --- | --- | --- |
-| Ánh xạ DB scalar thành PHP value | Cast | Input validation hoặc DB constraint |
-| Đổi representation khi đọc/gán | `Attribute::make` | Query/authorization |
-| Tái sử dụng predicate có tham số | `#[Scope]` | Security boundary duy nhất |
-| Áp điều kiện mặc định toàn model | Global scope | Tenant access control không thể bypass |
-| Gán giá trị mặc định khi tạo qua relation | `withAttributes` | `where` chỉ lọc |
-| Hậu xử lý query result | `afterQuery` | Database filtering/pagination semantics |
+| `array` / `AsArrayObject` | JSON map cần đọc/ghi theo key | `AsArrayObject` hỗ trợ nested mutation rõ hơn; SQL `NULL`, JSON `null` và missing key vẫn là ba trạng thái cần chốt |
+| `Attribute::make` | Accessor/mutator gắn với model representation | Chạy khi attribute được đọc/ghi; không thay validation hoặc query projection |
+| `withCasts()` | Cast chỉ cho một query/report | Scope theo query, không tạo contract cast ổn định cho mọi caller |
+| `#[Scope]` / global scope | Tái sử dụng predicate hoặc filter mặc định | Scope không tự authorize; global scope có thể làm query admin/maintenance thiếu dữ liệu |
+| `afterQuery()` | Post-process result sau hydration | Không thay `where`; row đã được đọc và có thể phá semantics count/pagination |
 
-## Nguồn chính thức
+## Tham khảo
 
-- [Eloquent Mutators & Casting](https://laravel.com/docs/13.x/eloquent-mutators)
-- [Eloquent local/global scopes và after-query callbacks](https://laravel.com/docs/13.x/eloquent#query-scopes)
-- [Eloquent Relationships: `withAttributes`](https://laravel.com/docs/13.x/eloquent-relationships)
-- [Laravel 13 SoftDeletes API](https://api.laravel.com/docs/13.x/Illuminate/Database/Eloquent/SoftDeletes.html)
+- [Eloquent mutators và casts](https://laravel.com/docs/13.x/eloquent-mutators)
+- [Eloquent relationships và withAttributes](https://laravel.com/docs/13.x/eloquent-relationships)
+- [Eloquent scopes](https://laravel.com/docs/13.x/eloquent#query-scopes)
+- [Eloquent Model API](https://api.laravel.com/docs/13.x/Illuminate/Database/Eloquent/Model.html)
+- [Quy ước nguồn và version của repo](../../docs/REFERENCES.md)
