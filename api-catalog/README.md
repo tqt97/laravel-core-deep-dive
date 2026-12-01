@@ -1,6 +1,6 @@
 # Danh mục API Laravel
 
-Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **68 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
+Catalog được chia theo nhóm chức năng để tra method, semantics, ví dụ ngắn và giới hạn version/driver/package. Có **68 bài tra cứu chuyên sâu** và một [quick reference](QUICK_REFERENCE.md). Xem [ma trận chất lượng API](../docs/API_CATALOG_QUALITY_MATRIX.md), [báo cáo review chất lượng](../docs/API_CATALOG_REVIEW.md) và [scorecard từng bài](../docs/API_CATALOG_SCORECARD.md) để phân biệt bài đã review thủ công với bài mới có API cards bước một. Catalog là nguồn chuẩn cho chi tiết API; phần giải thích cơ chế, kiến trúc và failure model nằm trong [`topics/`](../topics/) và [bản đồ ranh giới nội dung](../docs/CONTENT_BOUNDARIES.md).
 
 Nội dung ưu tiên Laravel **13.44.1** theo framework source `13.x`, đối chiếu ngày **29-11-2026**. Nhánh `13.x` là rolling reference; kiểm tra `composer.lock`, PHP version, database/queue/cache driver và package version của ứng dụng trước khi copy ví dụ.
 
