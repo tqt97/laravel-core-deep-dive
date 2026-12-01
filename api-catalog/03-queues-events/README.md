@@ -1,4 +1,4 @@
-# 03 · Queue, Event và Realtime
+# Queue, Event và Realtime
 
 Nhóm API cho công việc bất đồng bộ, điều phối cache, phát sự kiện và cập nhật client. Chú ý phân biệt “đã dispatch”, “đã xử lý” và “đã giao tới người nhận”; retry khiến handler có thể chạy nhiều lần.
 
