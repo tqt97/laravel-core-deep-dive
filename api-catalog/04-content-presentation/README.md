@@ -1,4 +1,4 @@
-# 04 · Nội dung và Presentation
+# Nội dung và Presentation
 
 Nhóm API trình bày dữ liệu: ảnh, chuỗi/ngôn ngữ, views và Blade. Đây là lớp định dạng đầu ra; không biến template, markdown hay fragment thành nơi thực thi logic quyền truy cập.
 
