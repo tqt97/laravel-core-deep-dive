@@ -1,6 +1,93 @@
 # CSRF, CORS và ranh giới bảo mật trên trình duyệt
 
-> Laravel 13.44.1 · Đối chiếu tài liệu/framework `13.x` ngày 29-11-2026. CORS là chính sách của trình duyệt; nó không thay authentication, authorization hay CSRF protection.
+> [!NOTE]
+> Laravel 13.44.1 · Đối chiếu ngày 29-11-2026. Ví dụ trong bài chưa chạy trong ứng dụng của repo.
+
+
+> [!IMPORTANT]
+> Các sample chưa chạy trong ứng dụng của repo. CSRF, CORS, cookie stateful và webhook signature là các boundary khác nhau; không dùng một cơ chế để chứng minh thay cơ chế còn lại.
+
+## Mục lục
+
+- [Bảng tổng quan API](#bang-tong-quan-api)
+- [Chọn đúng cơ chế](#chon-dung-co-che)
+- [CSRF trong Laravel 13](#csrf-trong-laravel-13)
+- [CORS: cho phép đọc response, không phải xác thực](#cors-cho-phep-doc-response-khong-phai-xac-thuc)
+- [Sanctum SPA dùng session cookie](#sanctum-spa-dung-session-cookie)
+- [Chẩn đoán lỗi thường gặp](#chan-doan-loi-thuong-gap)
+- [Checklist review](#checklist-review)
+- [Ví dụ trọng tâm](#vi-du-trong-tam)
+- [So sánh API gần nghĩa](#so-sanh-api-gan-nghia)
+- [Lưu ý khi sử dụng](#luu-y-khi-su-dung)
+- [Tham khảo](#tham-khao)
+
+## Bảng tổng quan API
+
+| Cơ chế | Bảo vệ điều gì | Không bảo vệ điều gì |
+| --- | --- | --- |
+| CSRF | Ý định request state-changing từ browser session | Không thay authorization hoặc CORS |
+| CORS | Quyền JavaScript đọc response cross-origin | Không chặn curl/server-to-server |
+| Sanctum `statefulApi()` | Nhận diện SPA cookie flow | Không tự cấp quyền resource |
+| Webhook signature | Tính xác thực của raw payload | Không tự chống replay/double processing |
+
+#### `preventRequestForgery`
+
+```php
+$middleware->preventRequestForgery(allowSameSite: true);
+// Output: browser state-changing request vẫn cần CSRF proof; same-site exception chỉ áp dụng theo cấu hình.
+```
+
+**Bản chất.** `preventRequestForgery()` đăng ký CSRF validation cho request state-changing; `allowSameSite` chỉ điều chỉnh trusted origin/cookie boundary, không tắt authorization.
+
+**Khi dùng.** Dùng ở bootstrap cho web routes dùng session cookie; không áp dụng nó như cơ chế bảo vệ webhook hoặc bearer API.
+
+
+> [!IMPORTANT]
+> Test cùng một mutation với token đúng, thiếu, sai và token thuộc session khác; chỉ case đúng mới qua CSRF middleware. Sau đó vẫn phải test policy/tenant vì CSRF proof chỉ chứng minh request đến từ browser session tương ứng, không chứng minh actor được sửa resource.
+
+#### `HandleCors`
+
+```php
+'supports_credentials' => true,
+// Output: browser chỉ đọc được response khi Origin nằm trong allowlist và credential policy khớp.
+```
+
+**Bản chất.** `HandleCors` xử lý preflight/response headers để browser quyết định có cho JavaScript đọc response cross-origin; nó không chặn server-to-server request.
+
+**Khi dùng.** Dùng khi frontend khác origin cần đọc API; khai báo origin cụ thể khi gửi cookie và không dùng `*` với credentials.
+
+
+> [!IMPORTANT]
+> Test cả preflight `OPTIONS` và actual request với origin được allow, origin lạ, credentials và header/method không nằm allowlist. CORS chỉ quyết định browser có đọc response; endpoint vẫn phải tự authenticate/authorize vì curl và server-to-server không bị CORS chặn.
+
+#### `statefulApi`
+
+```php
+$middleware->statefulApi();
+// Output: Sanctum nhận diện request SPA theo stateful domains để dùng session cookie.
+```
+
+**Bản chất.** `statefulApi()` cho Sanctum nhận diện first-party SPA request và áp dụng stateful cookie flow; nó không biến mọi request bearer thành session request.
+
+**Khi dùng.** Dùng cho SPA cùng hệ thống khi domain được cấu hình tin cậy; kiểm tra CSRF, cookie domain, SameSite và trusted stateful domains cùng nhau.
+
+> [!IMPORTANT]
+> Nếu domain SPA không nằm trong stateful allowlist, request có thể rơi sang bearer-token flow và tạo lỗi xác thực khó chẩn đoán.
+
+#### `Webhook::constructEvent`
+
+```php
+$event = Webhook::constructEvent($request->getContent(), $signature, $secret);
+// Output: chữ ký sai ném lỗi trước khi event được tin cậy; bytes phải là raw body chưa parse.
+```
+
+**Bản chất.** `Webhook::constructEvent()` xác minh signature trên raw request bytes rồi tạo event object; dedupe, inbox persistence và dispatch vẫn là trách nhiệm của application.
+
+**Khi dùng.** Dùng ngay đầu webhook handler trước JSON parsing hoặc business side effect; trả lỗi chung cho signature sai và lưu event ID để chống replay/double processing.
+
+
+> [!IMPORTANT]
+> Verify bằng `$request->getContent()` trước khi parse JSON; thêm test đổi whitespace, key order, Unicode encoding và newline để bảo đảm mọi byte thay đổi đều làm signature fail. Sau khi verify mới decode và dedupe event.
 
 ## Chọn đúng cơ chế
 
@@ -24,6 +111,7 @@ Với form Blade, phát token bằng `@csrf`. Với JavaScript same-origin, Lara
 ->withMiddleware(function (Middleware $middleware): void {
     $middleware->preventRequestForgery(allowSameSite: true);
 })
+// Output: state-changing requests vẫn cần CSRF protection; chỉ các same-site origins hợp lệ được xử lý theo policy.
 ```
 
 Chỉ đặt `allowSameSite: true` nếu các subdomain cùng site đều thuộc trust boundary của ứng dụng. Không bật như một cách chữa lỗi CORS; chẩn đoán origin, cookie và token riêng rẽ.
@@ -39,7 +127,15 @@ Webhook từ Stripe hoặc provider khác không có browser session/token. Lara
         'webhooks/stripe',
     ]);
 })
+// Output: chỉ URI webhooks/stripe bỏ qua CSRF; các route web khác vẫn được kiểm tra token.
 ```
+
+**Bản chất.** Webhook là server-to-server callback, không có browser session để chứng minh CSRF token. Bỏ CSRF chỉ giải quyết sai lớp xác thực; chữ ký trên raw body, timestamp/replay control và idempotency mới chứng minh request đến từ provider và xử lý an toàn.
+
+**Khi dùng.** Ngoại lệ CSRF chỉ nên áp cho URI webhook cụ thể, sau đó chạy signature verification trước business logic và ghi nhận event theo khóa duy nhất. Route vẫn cần giới hạn payload, rate/timeout phù hợp và cơ chế retry của provider.
+
+> [!WARNING]
+> Không exclude `api/*` hoặc wildcard rộng để “cho webhook chạy”. Exemption làm tăng attack surface; một endpoint webhook không có signature verification vẫn có thể bị gọi trực tiếp bằng curl.
 
 Không loại trừ cả `api/*` hay một wildcard rộng nếu chỉ cần một callback. Với signature verifier, dùng đúng byte body và thuật toán/header của provider; parse rồi serialize JSON lại có thể làm sai chữ ký.
 
@@ -69,7 +165,15 @@ Route::post('/webhooks/stripe', function (Request $request) {
 
     return response()->noContent();
 })->name('webhooks.stripe');
+// Output: signature hợp lệ được ghi nhận vào inbox rồi trả 204; payload sai trả 400.
 ```
+
+**Bản chất.** Stripe ký trên bytes nguyên trạng và có thể gửi lại cùng event nhiều lần hoặc khác thứ tự. Inbox unique theo `(provider, event_id)` tạo durable acceptance; worker mới xử lý side effect theo trạng thái/idempotency.
+
+**Khi dùng.** Dùng flow này khi tự quản lý webhook thay vì giao toàn bộ cho Cashier: verify trước parse, lưu inbox trong transaction/unique index, trả `2xx` cho duplicate đã lưu và để provider retry khi chưa lưu bền vững.
+
+> [!IMPORTANT]
+> `firstOrCreate()` không thay thế unique constraint dưới race. Không trả `2xx` chỉ vì signature đúng nếu inbox chưa được ghi; ngược lại, đừng xử lý side effect nhiều lần chỉ vì provider retry event cũ.
 
 Đây là mẫu khung: `record()` cần unique constraint thật trên `(provider, event_id)` để chống race; không dùng `firstOrCreate()` như bảo đảm duy nhất nếu thiếu index. Chỉ trả `2xx` sau khi inbox đã được lưu bền vững; nếu DB chưa nhận event thì trả lỗi để provider retry. Worker xử lý theo trạng thái `pending/processing/processed`, có lease/recovery và idempotency ở side effect. Nếu vừa insert inbox vừa dispatch job `afterCommit()`, dispatch có thể lỗi sau khi commit; job không được gửi lại chỉ vì provider retry khi event row đã tồn tại. Cần poll/re-dispatch inbox pending hoặc transactional outbox/reconciliation.
 
@@ -97,7 +201,15 @@ return [
     'max_age' => 0,
     'supports_credentials' => true,
 ];
+// Output: browser chỉ đọc response từ origin allowlist và được gửi credentials theo CORS policy.
 ```
+
+**Bản chất.** CORS credentials quyết định browser có gửi/cho phép JavaScript đọc credentialed response hay không; allowlist origin chỉ là browser boundary, không phải authentication và không chặn curl hoặc backend khác.
+
+**Khi dùng.** Chỉ bật credentials khi cookie/session cross-origin thật sự cần. Khai báo origin cụ thể, test preflight và request thật, đồng thời gửi `Vary: Origin` khi response thay đổi theo origin để proxy không dùng nhầm cache.
+
+> [!WARNING]
+> `Access-Control-Allow-Origin: *` không được dùng cùng credentials. Không phản chiếu tùy ý header `Origin`; một origin được allow phải thuộc trust boundary đã xác định và vẫn cần CSRF protection phù hợp.
 
 Đây là cấu hình minh họa, không phải giá trị copy nguyên trạng: xác nhận `paths` khớp endpoint thực, method/header đúng client và cookie policy đúng domain. Tránh cho phép origin preview tùy tiện hoặc subdomain user-controlled. Credentialed CORS mở quyền đọc response có phiên đăng nhập cho origin được allowlist.
 
@@ -110,6 +222,7 @@ Sanctum SPA authentication dùng Laravel session cookie, không phải personal 
 ->withMiddleware(function (Middleware $middleware): void {
     $middleware->statefulApi();
 })
+// Output: request từ SPA stateful được xử lý bằng session cookie/Sanctum stateful boundary thay vì bearer-only flow.
 ```
 
 Luồng phổ biến:
@@ -125,6 +238,7 @@ axios.defaults.withXSRFToken = true;
 
 await axios.get('https://api.example.com/sanctum/csrf-cookie');
 await axios.post('https://api.example.com/login', { email, password });
+// Output: browser có CSRF cookie/header và credentials; login vẫn phải qua auth/session validation của server.
 ```
 
 Nếu SPA dùng subdomain, session cookie domain có thể cần `.example.com`; chỉ làm vậy khi toàn bộ subdomain trong scope đáng tin. `SameSite=None` cần `Secure` và có thể chịu giới hạn third-party cookie của browser; cùng site qua subdomain thường đơn giản hơn cấu hình cross-site thực sự. Đặt `Accept: application/json`, kiểm tra `Origin`/`Referer`, credentials, `stateful` domains, CORS path/header, cookie domain và HTTPS theo thứ tự thay vì tắt CSRF.
@@ -141,15 +255,41 @@ Nếu SPA dùng subdomain, session cookie domain có thể cần `.example.com`;
 
 ## Checklist review
 
-- [ ] Mutation dùng session cookie giữ CSRF defense; GET/HEAD không tạo side effect nghiệp vụ.
-- [ ] CORS allowlist origin cụ thể; credentialed response không dùng `*`.
-- [ ] CSRF exception chỉ áp endpoint webhook cần thiết và có signature verification.
-- [ ] Cookie `Secure`, `HttpOnly`, `SameSite`, domain và session rotation được cấu hình theo threat model.
-- [ ] API authorization và tenant/resource scope hoạt động độc lập với CORS/CSRF.
-- [ ] Reverse proxy/CDN không xóa `Origin`, `Sec-Fetch-Site`, cookie hoặc CORS response headers.
-- [ ] Browser test bao gồm preflight, cookie được lưu/gửi, CSRF failure và origin không được phép.
+- [] Mutation dùng session cookie giữ CSRF defense; GET/HEAD không tạo side effect nghiệp vụ.
+- [] CORS allowlist origin cụ thể; credentialed response không dùng `*`.
+- [] CSRF exception chỉ áp endpoint webhook cần thiết và có signature verification.
+- [] Cookie `Secure`, `HttpOnly`, `SameSite`, domain và session rotation được cấu hình theo threat model.
+- [] API authorization và tenant/resource scope hoạt động độc lập với CORS/CSRF.
+- [] Reverse proxy/CDN không xóa `Origin`, `Sec-Fetch-Site`, cookie hoặc CORS response headers.
+- [] Browser test bao gồm preflight, cookie được lưu/gửi, CSRF failure và origin không được phép.
 
-## Nguồn chính thức
+## Ví dụ trọng tâm
+
+API này minh họa browser session, CSRF proof và cross-origin read policy — không phải server-to-server HTTP client.
+
+```php
+Route::post('/profile', UpdateProfileController::class)
+    ->middleware(['web', 'auth']);
+// Output: browser phải gửi session cookie và CSRF proof; CORS chỉ quyết định JS có đọc response hay không.
+```
+
+## So sánh API gần nghĩa
+
+| Cơ chế | Bảo vệ điều gì | Không bảo vệ điều gì |
+| --- | --- | --- |
+| CSRF | Ý định request state-changing từ browser session | Không thay authorization hoặc CORS |
+| CORS | Quyền JavaScript đọc response cross-origin | Không chặn curl/server-to-server |
+| Sanctum `statefulApi()` | Nhận diện SPA cookie flow | Không tự cấp quyền resource |
+| Webhook signature | Tính xác thực của raw payload | Không tự chống replay/double processing |
+
+## Lưu ý khi sử dụng
+
+Trước khi bật credentialed CORS, chốt browser origin, cookie domain/SameSite/Secure, CSRF token flow và trusted proxy. Sau đó test riêng preflight, request thật có cookie và request giả mạo từ origin không được phép.
+
+> [!WARNING]
+> CORS chỉ điều khiển browser đọc response; CSRF mới bảo vệ mutation dùng cookie. Cả hai đều không thay authentication, authorization hoặc webhook signature khi caller là curl/server-to-server.
+
+## Tham khảo
 
 - [CSRF Protection](https://laravel.com/framework/docs/13.x/csrf)
 - [Laravel Sanctum: SPA Authentication](https://laravel.com/framework/docs/13.x/sanctum#spa-authentication)
@@ -158,3 +298,6 @@ Nếu SPA dùng subdomain, session cookie domain có thể cần `.example.com`;
 - [Laravel Cashier: webhook signature verification](https://laravel.com/framework/docs/13.x/billing#handling-stripe-webhooks)
 - [Stripe: verify webhook signatures](https://docs.stripe.com/webhooks/signature)
 - [Stripe: webhook delivery and recovery](https://docs.stripe.com/events/manage-webhook-endpoints)
+
+- [Tài liệu Laravel 13 — authentication](https://laravel.com/docs/13.x/authentication)
+- [Quy ước nguồn và version của repo](../../docs/REFERENCES.md)

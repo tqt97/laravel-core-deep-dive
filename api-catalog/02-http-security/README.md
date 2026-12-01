@@ -1,4 +1,4 @@
-# 02 · HTTP và bảo mật
+# HTTP và bảo mật
 
 Nhóm API tại ranh giới HTTP: xác thực, authorization, validation, browser security, outbound HTTP và lỗi. Tách rõ authentication (ai gọi), authorization (được làm gì), validation (input có hợp lệ) và response contract.
 
