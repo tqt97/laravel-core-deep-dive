@@ -1,6 +1,111 @@
 # Laravel Boost: guidelines, skills, MCP và an toàn cho agent
 
-> Boost là package hỗ trợ agent phát triển trên Laravel; thường cài như dev dependency và expose MCP tools/documentation theo project. Đây không phải package runtime cho production request. Kiểm tra tài liệu đúng phiên bản Boost/agent client và review quyền của mọi tool trước khi kết nối project có dữ liệu thật.
+> [!NOTE]
+> Laravel 13.44.1 · Đối chiếu ngày 29-11-2026. Ví dụ trong bài chưa chạy trong ứng dụng của repo.
+
+> [!IMPORTANT]
+> Kiểm tra PHP, composer.lock, driver và package version trước khi áp dụng.
+
+## Mục lục
+
+- [Bảng tổng quan API](#bang-tong-quan-api)
+- [Boost gồm những lớp nào?](#boost-gom-nhung-lop-nao)
+- [Cài đặt, bootstrap và update](#cai-at-bootstrap-va-update)
+- [MCP tools và permission boundary](#mcp-tools-va-permission-boundary)
+- [Guidelines, skills và project rules](#guidelines-skills-va-project-rules)
+- [Version-aware documentation và hallucination control](#version-aware-documentation-va-hallucination-control)
+- [Workflow an toàn để dùng Boost trong team](#workflow-an-toan-e-dung-boost-trong-team)
+- [Ví dụ trọng tâm](#vi-du-trong-tam)
+- [So sánh API gần nghĩa](#so-sanh-api-gan-nghia)
+- [Lưu ý khi sử dụng](#luu-y-khi-su-dung)
+- [Tham khảo](#tham-khao)
+
+## Bảng tổng quan API
+
+| API | Khi dùng | Khác biệt cần nhớ |
+| --- | --- | --- |
+| `boost:install` | Cài/generate Boost project assets | Review generated files trước commit |
+| `boost:validate` | Kiểm tra Boost configuration/guidelines | Không thay PHP/test/static analysis |
+| Guidelines | Định nghĩa context/rules cho agent | Không chứa secret hoặc policy mâu thuẫn |
+| Agent tools/workflows | Cho agent thao tác repo | Cần allowlist capability, audit và approval boundary |
+
+#### `boost:install`
+
+```php
+// php artisan boost:install
+// Output: output và side effect phải khớp contract của boost:install.
+```
+
+**Bản chất.** Sinh guidelines/tools theo project; phải review file generated trước commit.
+
+**Khi dùng.** Dùng khi khởi tạo Boost trong repo mới; review danh sách file được tạo, loại local-only config và không commit credential/tool permission ngoài policy.
+
+> [!WARNING]
+> Oracle là generated files đúng allowlist và không ghi đè local customization; chạy install trong branch riêng để diff trước khi commit.
+
+#### `boost:validate`
+
+```shell
+php artisan boost:validate
+# Output: configuration/guideline/tool contract được kiểm tra; lỗi trả exit code khác 0 để CI chặn.
+```
+
+**Bản chất.** `boost:validate` kiểm tra Boost assets/configuration theo package contract; nó không thay PHPStan, test suite, security scan hoặc review permission của MCP tool.
+
+**Khi dùng.** Dùng sau install/update và trong CI trước khi agent thao tác repo. Kết hợp diff review để kiểm tra nội dung rule, không chỉ exit code.
+
+> [!NOTE]
+> Oracle là validation fail khi guideline/schema/tool config hỏng và không thực thi write operation; passing validation không chứng minh rule an toàn với mọi prompt/agent.
+
+> [!IMPORTANT]
+
+#### `boost:update`
+
+```php
+// php artisan boost:update --no-discover
+// Output: output và side effect phải khớp contract của boost:update.
+```
+
+**Bản chất.** Cập nhật tài nguyên đã chọn; --no-discover tránh tự thêm package guidance ngoài ý muốn.
+
+**Khi dùng.** Dùng khi package/guideline thay đổi và muốn đồng bộ tài nguyên đã chọn. `--no-discover` phù hợp khi muốn update có phạm vi cố định, không tự quét thêm package.
+
+> [!WARNING]
+> Oracle là diff chỉ chứa file/version đã dự kiến; update có thể thay đổi instruction agent nên phải review như code, không chạy mù trong CI production.
+
+> [!IMPORTANT]
+
+#### `boost:mcp`
+
+```php
+// php artisan boost:mcp
+// Output: output và side effect phải khớp contract của boost:mcp.
+```
+
+**Bản chất.** Đăng ký capability MCP; quyền đọc code/schema/log phải giới hạn theo workspace và process.
+
+**Khi dùng.** Dùng để khởi động MCP capability phục vụ agent development với workspace đã allowlist. Tách local tool khỏi endpoint production và giới hạn read/write/execute capability.
+
+> [!WARNING]
+> Oracle là MCP server không đọc secret/tenant data ngoài scope và mọi tool write có approval/audit; discovery không phải authorization.
+
+> [!IMPORTANT]
+
+#### `boost:record-rule`
+
+```php
+// php artisan boost:record-rule
+// Output: output và side effect phải khớp contract của boost:record-rule.
+```
+
+**Bản chất.** Ghi rule vào project workflow; rule mới ảnh hưởng agent nên cần review như code/config.
+
+**Khi dùng.** Dùng để ghi project rule có tính ổn định vào workflow chung, sau khi team đã thống nhất wording và phạm vi. Rule nên nói rõ trigger, evidence và giới hạn.
+
+> [!NOTE]
+> Oracle là rule mới được version-control, không mâu thuẫn AGENTS/policy và không biến preference thành quyền thực thi.
+
+> [!IMPORTANT]
 
 ## Boost gồm những lớp nào?
 
@@ -19,6 +124,7 @@ Không đánh đồng Boost với Laravel AI SDK (ứng dụng gọi model), MCP
 ```shell
 composer require laravel/boost --dev
 php artisan boost:install
+# Output: command tạo state/exit code được mô tả trong phần này; production cần kiểm tra process lifecycle.
 ```
 
 `boost:install` phát sinh guideline/skill/MCP config phù hợp với agent và package được chọn. Trước khi commit generated files, xác định file nào nên chia sẻ cho team, file nào chứa local configuration hoặc tự sinh và cần ignore. Khi update package/guidelines:
@@ -26,6 +132,7 @@ php artisan boost:install
 ```shell
 php artisan boost:update
 php artisan boost:update --no-discover
+# Output: command tạo state/exit code được mô tả trong phần này; production cần kiểm tra process lifecycle.
 ```
 
 `boost:update` có thể phát hiện package mới và đưa ra prompt để publish thêm hướng dẫn; `--no-discover` chỉ cập nhật tài nguyên hiện có. Có thể nối update vào Composer `post-update-cmd`, nhưng chỉ làm khi muốn dependency update tự sửa generated resources trong working tree và pipeline xử lý diff đó có chủ đích.
@@ -68,6 +175,7 @@ Không cho agent lấy package docs tùy tiện từ internet rồi tự chạy 
 Đọc repo rules → inspect versions/schema → tìm docs đúng version
        → đề xuất thay đổi nhỏ → review tool actions/diff
        → chạy Pint/static checks/tests trong sandbox → human review/merge
+<!-- Output: artifact minh họa đúng contract của package; cần verify bằng consumer-like integration test. -->
 ```
 
 - Tách đọc schema/log khỏi sửa dữ liệu; dùng DB snapshot/sanitized fixtures khi có thể.
@@ -76,8 +184,34 @@ Không cho agent lấy package docs tùy tiện từ internet rồi tự chạy 
 - Dùng `boost:update --no-discover` trong automation non-interactive khi chỉ muốn refresh resource đã chọn.
 - Track version docs/tooling và agent client trong repo onboarding để team tái lập môi trường.
 
-## Nguồn chính thức
+## Ví dụ trọng tâm
+
+API này minh họa agent access to project rules, documentation and tools.
+
+```php
+// Ví dụ minh họa quy trình CLI, chưa chạy trong repo:
+// php artisan boost:install
+// Output: guidelines/tools được đăng ký theo project policy.
+```
+
+## So sánh API gần nghĩa
+
+| API | Khi dùng | Khác biệt cần nhớ |
+| --- | --- | --- |
+| `boost:install` | Bootstrap project assets | Tạo file/config cần diff trước commit |
+| `boost:update` | Đồng bộ guidance đã chọn | Có thể thay đổi agent behavior; `--no-discover` giới hạn phạm vi |
+| MCP tool | Agent cần capability đọc/thao tác | Privileged boundary, cần allowlist/approval/audit |
+
+## Lưu ý khi sử dụng
+
+> [!WARNING]
+> Boost cung cấp context cho agent; phải kiểm soát quyền đọc code, secrets và tài liệu version-aware.
+
+## Tham khảo
 
 - [Laravel Boost](https://laravel.com/docs/13.x/boost)
 - [Laravel MCP](https://laravel.com/docs/13.x/mcp)
 - [Laravel AI SDK](https://laravel.com/docs/13.x/ai-sdk)
+
+- [Tài liệu Laravel 13 — laravel](https://laravel.com/docs/13.x)
+- [Quy ước nguồn và version của repo](../../docs/REFERENCES.md)

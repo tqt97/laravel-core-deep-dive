@@ -1,6 +1,35 @@
 # Laravel MCP: xây server và gọi capabilities
 
-> `laravel/mcp` là package độc lập. Bài này đối chiếu docs Laravel 13.x; primitives/protocol và client support có thể thay đổi theo release package, nên khóa version Composer và xác minh với MCP client mục tiêu.
+> [!NOTE]
+> Laravel 13.44.1 · Đối chiếu ngày 29-11-2026. Ví dụ trong bài chưa chạy trong ứng dụng của repo.
+
+> [!IMPORTANT]
+> Kiểm tra PHP, composer.lock, driver và package version trước khi áp dụng.
+
+## Mục lục
+
+- [Bảng tổng quan API](#bang-tong-quan-api)
+- [MCP giải quyết bài toán gì?](#mcp-giai-quyet-bai-toan-gi)
+- [Tools: hành động có schema và authorization](#tools-hanh-ong-co-schema-va-authorization)
+- [Resources, templates và prompts](#resources-templates-va-prompts)
+- [Xác thực web server: Sanctum hay Passport OAuth](#xac-thuc-web-server-sanctum-hay-passport-oauth)
+- [Laravel MCP Client và nối AI SDK](#laravel-mcp-client-va-noi-ai-sdk)
+- [MCP Apps và ranh giới browser](#mcp-apps-va-ranh-gioi-browser)
+- [Kiểm thử và vận hành](#kiem-thu-va-van-hanh)
+- [Chọn primitives](#chon-primitives)
+- [Ví dụ trọng tâm](#vi-du-trong-tam)
+- [So sánh API gần nghĩa](#so-sanh-api-gan-nghia)
+- [Lưu ý khi sử dụng](#luu-y-khi-su-dung)
+- [Tham khảo](#tham-khao)
+
+## Bảng tổng quan API
+
+| API/nhóm API | Vai trò | Điểm cần phân biệt |
+| --- | --- | --- |
+| `Mcp::registerClient()` | Đăng ký named MCP client/provider | Token/OAuth config phải tách theo user/tenant và secret boundary |
+| `Server::tool()` | Expose tool capability cho AI client | Input không tin cậy; authorize, validate và rate-limit như public endpoint |
+| `Server::resource()` / `prompt()` | Expose resource hoặc prompt contract | Không trả secret/tenant data chỉ vì client khám phá được |
+| MCP auth/transport | HTTP/SSE hoặc local process transport | Verify origin/credential, timeout và replay/abuse policy |
 
 ## MCP giải quyết bài toán gì?
 
@@ -11,6 +40,7 @@ composer require laravel/mcp
 php artisan vendor:publish --tag=ai-routes
 php artisan make:mcp-server OrderServer
 php artisan make:mcp-tool FindOpenOrders
+# Output: command tạo state/exit code được mô tả trong phần này; production cần kiểm tra process lifecycle.
 ```
 
 Server class đăng ký class tool/resource/prompt; route `Mcp::web()` hoặc `Mcp::local()` xác định transport/entry point. Tạo server không tự bảo vệ quyền truy cập: web route cần middleware, và từng capability vẫn phải scope/authorize dữ liệu.
@@ -25,6 +55,7 @@ Mcp::web('/mcp/orders', OrderServer::class)
 
 // Nếu chỉ dùng local AI client, đăng ký local thay cho route web:
 // Mcp::local('orders', OrderServer::class);
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Chỉ expose transport cần dùng. Web phù hợp client truy cập từ xa; local server được client khởi chạy như tiến trình Artisan và thường dùng với coding agent/dev tools. Không mở thêm local process bằng quyền shell cho user request.
@@ -72,6 +103,7 @@ final class FindOpenOrders extends Tool
         return Response::structured(['orders' => $orders->toArray()]);
     }
 }
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Schema là contract mô tả; server phải validate lại vì caller có thể tự gửi JSON trái schema. Giới hạn kích thước output, tránh trả model/secret thô, không đưa exception nội bộ/SQL/token vào `Response::error()`. Với thao tác ghi như tạo invoice hoặc hoàn tiền, yêu cầu confirmation ở product workflow, kiểm tra lại policy và dùng idempotency key ở domain service.
@@ -100,6 +132,7 @@ Mcp::web('/mcp/internal', OrderServer::class)
 Mcp::oauthRoutes(registration: false);
 Mcp::web('/mcp/orders', OrderServer::class)
     ->middleware('auth:api'); // guard Passport theo cấu hình ứng dụng
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Sanctum phù hợp khi client dùng được bearer token đã cấp. OAuth 2.1 với Passport thường tương thích rộng hơn cho remote MCP clients, nhưng thêm client consent, redirect/callback, key management và lifecycle OAuth. Docs MCP hiện diễn giải Passport OAuth như lớp ánh xạ client sang authenticatable model; custom scopes chưa được hỗ trợ như một OAuth authorization server đầy đủ.
@@ -132,9 +165,12 @@ Mcp::oAuthRoutesFor('projects', function (string $client, TokenSet $token) {
     // Ghi token đã mã hóa, expiry và refresh token cho user đang kết nối.
     return redirect('/chat');
 }, middleware: ['web', 'auth']);
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 ## Laravel MCP Client và nối AI SDK
+
+#### `Client::web()` và `Client::callTool()`
 
 ```php
 use Laravel\Mcp\Client;
@@ -144,6 +180,57 @@ $client = Client::web(config('services.inventory.mcp_url'))
 
 $tools = $client->tools();
 $result = $client->callTool('list_inventory', ['sku' => 'SKU-42']);
+// Output: đối chiếu với contract và output được mô tả trong section này.
+```
+
+**Bản chất.** Named client (`Mcp::registerClient`) giúp cấu hình token/OAuth theo người dùng và tái sử dụng trong app. Khi nhúng tool collection vào Laravel AI SDK, spread collection thành array; queued agent phải resolve credential từ participant/job payload được authorize, không dựa vào `Auth::user()` trong worker.
+
+**Khi dùng.** Dùng `Client::web()` cho MCP server remote đã allowlist; gọi `callTool()` sau khi actor/tenant đã authorize và giới hạn timeout, pagination, response bytes.
+
+> [!NOTE]
+> Oracle là credential được resolve theo actor/tenant và URL allowlist; không gửi bearer token tới arbitrary MCP host.
+
+#### `Mcp::registerClient()`
+
+```php
+Mcp::registerClient('inventory', fn () => Client::web(
+    config('services.inventory.mcp_url')
+));
+// Output: named client được đăng ký để resolve lại theo application lifecycle.
+```
+
+**Bản chất.** `Mcp::registerClient()` tạo named client/provider seam; credential và endpoint được resolve theo config/factory thay vì hard-code trong từng tool call.
+
+**Khi dùng.** Dùng cho nhiều MCP server hoặc credential policy khác nhau. Với credential per-user/tenant, factory phải lấy actor đã authorize, không giữ token trong singleton lâu sống.
+
+> [!WARNING]
+> Oracle là client name không cho phép caller đổi tùy ý thành arbitrary URL và token không bị chia giữa tenant; test cache/container scope trong queued agent.
+
+#### `Server::resource()` và `prompt()`
+
+```php
+$server->resource('orders://open', fn (Request $request) =>
+    Response::text($request->user()->orders()->open()->limit(20)->get()->toJson())
+);
+// Output: resource trả dữ liệu đã scope; prompt/resource discovery không tự cấp quyền đọc.
+```
+
+**Bản chất.** `resource()` expose dữ liệu đọc theo URI; `prompt()` expose reusable instruction/template. Cả hai là protocol contract, không phải trusted instruction hoặc bypass Policy.
+
+**Khi dùng.** Dùng resource cho data có provenance/URI rõ và prompt cho workflow template không chứa secret. Giới hạn size, paginate, authorize tenant và sanitize khi render ở client.
+
+> [!NOTE]
+> Oracle là URI ngoài scope bị từ chối, response không chứa raw model/secret và prompt được xem như untrusted content ở phía client.
+
+```php
+use Laravel\Mcp\Client;
+
+$client = Client::web(config('services.inventory.mcp_url'))
+    ->withToken($user->inventory_mcp_token);
+
+$tools = $client->tools();
+$result = $client->callTool('list_inventory', ['sku' => 'SKU-42']);
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Named client (`Mcp::registerClient`) giúp cấu hình token/OAuth theo người dùng và tái sử dụng trong app. Khi nhúng tool collection vào Laravel AI SDK, spread collection thành array; queued agent phải resolve credential từ participant/job payload được authorize, không dựa vào `Auth::user()` trong worker.
@@ -160,6 +247,24 @@ MCP Apps ghép tool với HTML resource qua `#[RendersApp]` để hiển thị d
 
 ## Kiểm thử và vận hành
 
+#### `Server::tool(ToolClass::class, $arguments)`
+
+```php
+$result = $server->tool(FindOpenOrders::class, [
+    'tenant_id' => $tenantId,
+    'status' => 'open',
+]);
+
+// Output: tool trả structured result sau validation/authorization; không expose raw model graph.
+```
+
+**Bản chất.** `Server::tool()` là capability boundary để MCP client gọi tool class. Arguments đến từ client không tin cậy; tool phải tự validate schema, authorize actor/tenant và kiểm soát side effect.
+
+**Khi dùng.** Dùng test tool với input hợp lệ, thiếu field, oversized payload, unauthorized tenant và provider timeout. Write tool cần idempotency/audit; read tool cần field allowlist.
+
+> [!NOTE]
+> Oracle là input sai/unauthorized bị reject trước side effect; structured response không được chứa raw model graph hoặc secret.
+
 - Unit test tool bằng `Server::tool(ToolClass::class, $arguments)`; assert response, side effect và quyền cho actor/tenant khác nhau.
 - Dùng `php artisan mcp:inspector <server>` để kiểm tra discovery, input schema, auth headers, resources và prompts trước khi nối client thật.
 - Fake HTTP cho MCP client remote; test timeout, 401/403, malformed/oversized response, rate limit, token expiry và server unavailable.
@@ -175,9 +280,34 @@ MCP Apps ghép tool với HTML resource qua `#[RendersApp]` để hiển thị d
 | Mẫu workflow hội thoại | Prompt | Arguments có schema, không nhúng quyền/secret |
 | Giao diện nhúng | MCP App resource + tool | Sandbox, escape output, giảm dữ liệu gửi xuống client |
 
-## Nguồn chính thức
+## Ví dụ trọng tâm
+
+API này minh họa tool/resource authorization and protocol lifecycle.
+
+```php
+$server->tool('orders.lookup', fn (OrderLookup $tool) => $tool->handle());
+// Output: tool có schema và authorization boundary trước khi truy cập dữ liệu.
+```
+
+## So sánh API gần nghĩa
+
+| API | Khi dùng | Khác biệt cần nhớ |
+| --- | --- | --- |
+| `Server::tool()` | Expose action có schema | Input không tin cậy, cần authorize ngay lúc gọi |
+| `Server::resource()` | Expose dữ liệu đọc | Resource không phải instruction đáng tin; phải scope tenant |
+| `Client::callTool()` | Gọi MCP server ngoài | URL/credential/response đều là trust boundary và SSRF risk |
+
+## Lưu ý khi sử dụng
+
+> [!WARNING]
+> MCP tool/resource/prompt có lifecycle khác nhau; OAuth/Sanctum và audit cần được kiểm tra riêng.
+
+## Tham khảo
 
 - [Laravel MCP 13.x](https://laravel.com/docs/13.x/mcp)
 - [Laravel AI SDK: MCP tools](https://laravel.com/docs/13.x/ai-sdk#mcp-tools)
 - [Laravel Passport](https://laravel.com/docs/13.x/passport)
 - [Laravel Sanctum](https://laravel.com/docs/13.x/sanctum)
+
+- [Tài liệu Laravel 13 — laravel](https://laravel.com/docs/13.x)
+- [Quy ước nguồn và version của repo](../../docs/REFERENCES.md)

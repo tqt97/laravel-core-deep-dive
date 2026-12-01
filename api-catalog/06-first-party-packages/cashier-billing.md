@@ -1,8 +1,96 @@
 # Cashier Billing: subscription, checkout và webhook reconciliation
 
-> Laravel 13 · Cashier Stripe và Cashier Paddle là hai package riêng, mỗi package có schema/API/provider lifecycle riêng. Xác minh phiên bản package và loại API tài khoản provider trước khi áp dụng; snippets dưới đây chưa chạy trên app cụ thể.
+> [!NOTE]
+> Laravel 13.44.1 · Đối chiếu ngày 29-11-2026. Ví dụ trong bài chưa chạy trong ứng dụng của repo.
+
+> [!IMPORTANT]
+> Kiểm tra PHP, composer.lock, driver và package version trước khi áp dụng.
+
+## Mục lục
+
+- [Bảng tổng quan API](#bang-tong-quan-api)
+- [Chọn Cashier Stripe hay Paddle](#chon-cashier-stripe-hay-paddle)
+- [Package làm billing projection, không thay entitlement model](#package-lam-billing-projection-khong-thay-entitlement-model)
+- [Checkout: allowlist price ID phía server](#checkout-allowlist-price-id-phia-server)
+- [Webhook xác minh chữ ký nhưng vẫn phải idempotent](#webhook-xac-minh-chu-ky-nhung-van-phai-idempotent)
+- [Plan change, proration và quantity](#plan-change-proration-va-quantity)
+- [Trial, payment failure và hoàn tiền](#trial-payment-failure-va-hoan-tien)
+- [Kiểm thử và vận hành](#kiem-thu-va-van-hanh)
+- [Ví dụ trọng tâm](#vi-du-trong-tam)
+- [So sánh API gần nghĩa](#so-sanh-api-gan-nghia)
+- [Lưu ý khi sử dụng](#luu-y-khi-su-dung)
+- [Tham khảo](#tham-khao)
+
+## Bảng tổng quan API
+
+| API/nhóm API | Vai trò | Điểm cần phân biệt |
+| --- | --- | --- |
+| `noProrate()->swap()` | Đổi subscription price/plan mà không tạo prorated charge | Billing provider vẫn là source of truth; webhook reconciliation cần thiết |
+| `newSubscription()->create()` | Tạo subscription mới qua Cashier | Cần idempotency/customer state và xử lý payment failure |
+| `invoice()` / `invoices()` | Đọc hóa đơn từ provider | Không giả định local DB là ledger đầy đủ |
+| `WebhookController` | Đồng bộ trạng thái provider về app | Verify signature, deduplicate event và xử lý out-of-order |
 
 ## Chọn Cashier Stripe hay Paddle
+
+#### `noProrate()->swap`
+
+```php
+$subscription = $user->subscription('default');
+
+$subscription->noProrate()->swap('price_premium_monthly');
+
+// Output: provider đổi price mà không tạo proration invoice cho phần thời gian còn lại.
+```
+
+**Bản chất.** Không trộn trait, webhook route hay migration giữa hai package. Chọn theo provider/contract tài khoản, quốc gia, tax/checkout flow và nhu cầu vận hành; chuyển provider là migration dữ liệu/billing riêng, không phải chỉ đổi `driver`.
+
+**Khi dùng.** Dùng khi business muốn đổi plan nhưng không tính credit/debit giữa kỳ. Xác nhận provider price, currency, tax và entitlement mapping; webhook vẫn là nguồn đồng bộ trạng thái cuối cùng.
+
+> [!NOTE]
+> Oracle là provider price đổi đúng nhưng không tạo proration charge; local entitlement chỉ đổi sau webhook/reconciliation.
+
+#### `newSubscription()->create()`
+
+```php
+$subscription = $user->newSubscription('default', $priceId)->create($paymentMethodId);
+// Output: provider customer/subscription được tạo hoặc exception payment; entitlement chưa nên coi là durable trước webhook.
+```
+
+**Bản chất.** `newSubscription()->create()` tạo subscription provider và ghi projection Cashier. Payment failure, SCA, duplicate request và customer state có thể làm flow không hoàn tất.
+
+**Khi dùng.** Dùng sau khi server đã allowlist price/payment method và có idempotency strategy. Để webhook/reconciliation quyết định trạng thái cuối cùng.
+
+> [!WARNING]
+> Oracle là retry không tạo hai subscription cho cùng intent; local row và provider state phải reconcile khi response timeout sau khi provider đã tạo charge.
+
+#### `invoice()` và `invoices()`
+
+```php
+$latest = $user->subscription('default')?->latestInvoice();
+$history = $user->invoices();
+// Output: đọc invoice projection/provider result; không đồng nghĩa app đã có immutable accounting ledger.
+```
+
+**Bản chất.** `invoice()`/`invoices()` phục vụ đọc hóa đơn theo provider/Cashier contract. Pagination, currency, tax và status semantics thuộc provider; local subscription table không phải toàn bộ invoice history.
+
+**Khi dùng.** Dùng cho UI billing hoặc reconciliation read model. Với accounting/compliance, lưu ledger riêng và map provider invoice ID/receipt.
+
+> [!NOTE]
+> Oracle là invoice ngoài tenant/user scope không được trả; provider pagination/temporary failure phải có fallback thay vì biến empty response thành “không có hóa đơn”.
+
+#### `WebhookController`
+
+```php
+Route::post('/billing/webhook', [WebhookController::class, 'handleWebhook']);
+// Output: webhook chỉ được xử lý sau signature verification; duplicate/out-of-order event phải đi qua idempotent handler.
+```
+
+**Bản chất.** Cashier webhook controller nhận provider event sau khi middleware verify signature và đồng bộ package state. Nó không biến webhook delivery thành exactly-once hoặc đảm bảo event order.
+
+**Khi dùng.** Dùng package controller/route contract làm ingestion boundary, rồi phát application event/reconciliation job hẹp cho side effect nội bộ.
+
+> [!WARNING]
+> Oracle là event trùng không lặp side effect và event cũ không ghi đè trạng thái mới; lưu event receipt khi cần audit/replay và không log raw signature/payload chứa PII.
 
 | Nhu cầu | Cashier Stripe | Cashier Paddle |
 | --- | --- | --- |
@@ -31,6 +119,7 @@ if ($subscription?->onGracePeriod()) {
 if ($user->hasIncompletePayment('default')) {
     // Điều hướng user hoàn tất SCA/payment; chưa cấp entitlement mới.
 }
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 `subscribed()` vẫn true khi subscription bị hủy nhưng đang trong grace period. Phân biệt trial, active, past due, incomplete, paused, canceled-at-period-end và ended; đừng tự ánh xạ tất cả thành một boolean `is_paid` mà không định nghĩa thời điểm chuyển trạng thái. Với Paddle, `paused()`/`onPausedGracePeriod()` có semantics riêng; app phải quyết định có giữ quyền trong thời gian pause hay không.
@@ -52,6 +141,7 @@ $checkout = $request->user()
     ]);
 
 return $checkout;
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Validate plan key rồi ánh xạ sang price ID cấu hình phía server; không để client truyền tùy ý price, quantity, trial days, tax behavior hoặc customer ID. URL quay về chỉ là UX: provider có thể chưa capture/confirm payment, checkout có thể yêu cầu SCA, và webhook có thể đến sau redirect.
@@ -74,6 +164,7 @@ DB::transaction(function () use ($event): void {
     WebhookReceipt::create(['id' => $event->id, 'type' => $event->type]);
     ReconcileBillingState::dispatch($event->customerId)->afterCommit();
 });
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Nếu transaction ghi receipt commit nhưng dispatch gặp lỗi, dùng outbox hoặc scheduled reconciliation để không mất công việc. Không gọi provider network API trong transaction đang giữ row lock. Acknowledge nhanh sau durable receipt/queue handoff, rồi xử lý state và entitlement tách biệt.
@@ -89,6 +180,7 @@ $subscription->noProrate()->swap($nextPriceId);
 
 // Stripe: tạo invoice ngay; invoice luôn được phát hành:
 $subscription->swapAndInvoice($nextPriceId);
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Plan change có thể tạo invoice tức thời, credit, proration hoặc yêu cầu xác thực thêm; trình bày tổng tiền/chu kỳ hiệu lực trước khi xác nhận. `noProrate()` không có tác dụng trước `swapAndInvoice()` vì phương thức sau luôn phát invoice. Giữ mapping plan nội bộ ↔ provider price/version và audit thay đổi để support có thể giải thích hóa đơn.
@@ -111,9 +203,34 @@ Quantity/usage không nên nhận giá trị cuối từ browser. Tính số sea
 - Không log secret, payment method, raw webhook body hoặc PII không cần thiết; giới hạn quyền dashboard/provider key theo môi trường.
 - Khi nâng Cashier, đọc migration/upgrade guide của chính package và backup trước khi migration thay schema.
 
-## Nguồn chính thức
+## Ví dụ trọng tâm
+
+API này minh họa billing provider state, entitlement projection and webhook reconciliation.
+
+```php
+$checkout = $user->newSubscription('default', ['price_basic'])->checkout();
+// Output: checkout tạo flow provider; entitlement chỉ nên cập nhật từ webhook/reconciliation.
+```
+
+## So sánh API gần nghĩa
+
+| API | Khi dùng | Khác biệt cần nhớ |
+| --- | --- | --- |
+| Stripe Cashier | Stripe subscription/customer/invoice contract | Webhook signature, proration and provider state remain external contracts |
+| Paddle Cashier | Paddle transaction/subscription contract | Payload/status semantics differ; không dùng Stripe assumptions |
+| Local entitlement projection | App authorization/read model | Must reconcile from verified webhook/provider state; not billing source of truth |
+
+## Lưu ý khi sử dụng
+
+> [!WARNING]
+> Checkout tạo intent; webhook là source of truth cho trạng thái billing; không cấp quyền chỉ từ redirect thành công.
+
+## Tham khảo
 
 - [Cashier Stripe / Billing](https://laravel.com/docs/13.x/billing)
 - [Cashier Paddle](https://laravel.com/docs/13.x/cashier-paddle)
 - [Webhook signatures - Stripe Cashier](https://laravel.com/docs/13.x/billing#verifying-webhook-signatures)
 - [Webhook signatures - Paddle Cashier](https://laravel.com/docs/13.x/cashier-paddle#verifying-webhook-signatures)
+
+- [Tài liệu Laravel 13 — laravel](https://laravel.com/docs/13.x)
+- [Quy ước nguồn và version của repo](../../docs/REFERENCES.md)

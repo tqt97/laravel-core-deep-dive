@@ -1,6 +1,83 @@
 # MongoDB Laravel Integration: Eloquent, document modeling và giới hạn driver
 
-> `mongodb/laravel-mongodb` là package được MongoDB duy trì để tích hợp Laravel/Eloquent; đây không phải driver SQL core. Xác nhận version package tương thích Laravel/PHP trong `composer.lock`, bật PHP extension `mongodb` ở cả CLI và web SAPI, rồi đối chiếu feature compatibility của chính version đó.
+> [!NOTE]
+> Laravel 13.44.1 · Đối chiếu ngày 29-11-2026. Ví dụ trong bài chưa chạy trong ứng dụng của repo.
+
+> [!IMPORTANT]
+> Kiểm tra PHP, composer.lock, driver và package version trước khi áp dụng.
+
+## Mục lục
+
+- [Bảng tổng quan API](#bang-tong-quan-api)
+- [Kết nối và model tối thiểu](#ket-noi-va-model-toi-thieu)
+- [Chọn embedded document hay relationship tham chiếu](#chon-embedded-document-hay-relationship-tham-chieu)
+- [Query Builder, aggregation và index](#query-builder-aggregation-va-index)
+- [Transaction và retry boundaries](#transaction-va-retry-boundaries)
+- [Migrations, tests và Laravel feature compatibility](#migrations-tests-va-laravel-feature-compatibility)
+- [Quyết định SQL hay Mongo cho từng bounded context](#quyet-inh-sql-hay-mongo-cho-tung-bounded-context)
+- [Ví dụ trọng tâm](#vi-du-trong-tam)
+- [So sánh API gần nghĩa](#so-sanh-api-gan-nghia)
+- [Lưu ý khi sử dụng](#luu-y-khi-su-dung)
+- [Tham khảo](#tham-khao)
+
+## Bảng tổng quan API
+
+| API | Khi dùng | Khác biệt cần nhớ |
+| --- | --- | --- |
+| `where()` / `whereIn()` | Filter document theo field | BSON type/index quyết định query semantics |
+| `whereRaw()` / aggregation | Query operator hoặc pipeline native | Coupling driver; cần allowlist operator/input |
+| `embedsOne()` / `embedsMany()` | Document relationship | Khác referenced relation; ảnh hưởng document size/update atomicity |
+| `with()` / `load()` | Eager load referenced data | Có thể tăng round trips; đo query shape |
+| Mongo transactions | Atomic multi-document operation | Replica set/topology/session support bắt buộc |
+| `toMql()` / explain | Inspect query shape | Dùng để kiểm tra index/type, không thay authorization |
+
+#### `where`
+
+```php
+$users = User::where('tenant_id', $tenantId)->where('active', true)->get();
+// Output: output và side effect phải khớp contract của where.
+```
+
+**Bản chất.** where xây filter document; index và type của field quyết định query plan.
+
+**Khi dùng.** Dùng filter field có index và BSON type thống nhất; scope tenant trước khi query và kiểm tra explain cho collection lớn.
+
+> [!WARNING]
+> Oracle là query chỉ trả document trong tenant/field allowlist; không nối field/operator từ user vào `where` hoặc dùng thiếu index cho endpoint public.
+
+> [!IMPORTANT]
+
+#### `aggregate`
+
+```php
+$stats = User::raw(fn ($collection) => $collection->aggregate($pipeline));
+// Output: output và side effect phải khớp contract của aggregate.
+```
+
+**Bản chất.** Aggregation phù hợp xử lý gần storage; cần kiểm soát pipeline, memory và driver result shape.
+
+**Khi dùng.** Dùng khi projection/group/join-like pipeline nên chạy gần storage và output đã được giới hạn field. Allowlist stage/operator khi pipeline có input từ user.
+
+> [!WARNING]
+> Oracle là pipeline có `$limit`/memory budget và không làm lộ field tenant; aggregation failure không được trả raw Mongo error ra API.
+
+> [!IMPORTANT]
+
+#### `embedded relations`
+
+```php
+$order->items()->createMany($items);
+// Output: output và side effect phải khớp contract của embedded relations.
+```
+
+**Bản chất.** Embedded data giảm round-trip nhưng tăng kích thước document và coupling lifecycle; reference phù hợp aggregate độc lập.
+
+**Khi dùng.** Dùng cho child data bounded, đọc cùng aggregate và cần atomic update trong một document. Chọn reference relation khi child có lifecycle/access pattern riêng.
+
+> [!NOTE]
+> Oracle là document size/update cost vẫn trong budget; embedded không phải shortcut để bỏ authorization hoặc normalize dữ liệu tăng trưởng vô hạn.
+
+> [!IMPORTANT]
 
 ## Kết nối và model tối thiểu
 
@@ -13,6 +90,7 @@
         'database' => env('MONGODB_DATABASE', 'app'),
     ],
 ],
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 ```php
@@ -26,6 +104,7 @@ class Event extends Model
 
     protected $fillable = ['tenant_id', 'kind', 'occurred_at', 'payload'];
 }
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Model Mongo kế thừa `MongoDB\Laravel\Eloquent\Model`; package ánh xạ collection theo convention và ánh xạ `$model->id` sang `_id`. Đừng assume ID BSON luôn là string ở mọi điểm API boundary: ObjectId trong raw driver/embedded data có kiểu riêng; serialize có kiểm soát và chuẩn hóa khi đưa vào URL/JSON.
@@ -50,6 +129,7 @@ class Order extends Model
         return $this->embedsMany(OrderLine::class);
     }
 }
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Modeling nên bắt đầu từ query/read/write access pattern và growth bound, không chuyển schema SQL sang document 1:1. Nếu cần referential integrity mạnh hoặc cập nhật nhiều aggregate atomic, cân nhắc giữ invariant ở cùng document, transaction có chủ đích, hoặc chọn SQL cho phần dữ liệu phù hợp hơn.
@@ -66,6 +146,7 @@ $events = Event::query()
     ->orderByDesc('occurred_at')
     ->limit(100)
     ->get(['kind', 'occurred_at', 'payload']);
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Tạo index theo pattern filter + sort + projection và cardinality thực tế; unique index phải đặt tại MongoDB để bảo vệ race. Dùng `MongoDB\Laravel\Schema\Blueprint` khi migration cần index/collection APIs riêng. Không giả định mọi method của SQL `Schema`, foreign key, schema introspection hoặc database command đều được package hỗ trợ đầy đủ.
@@ -87,6 +168,7 @@ DB::connection('mongodb')->transaction(function () use ($orderId): void {
         'type' => 'order.paid',
     ]);
 });
+// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
 ```
 
 Chỉ dùng transaction khi invariant thực sự trải qua nhiều document. Transaction tăng latency và contention; không gọi network/provider, gửi email hay dispatch side effect không idempotent bên trong callback có thể retry. Kiểm tra write concern/read concern và retryable error semantics theo topology/driver; không suy ra behavior y hệt MySQL chỉ vì gọi facade `DB::transaction()`.
@@ -106,7 +188,29 @@ Rà riêng support cho cache, atomic locks, queue, Scout, GridFS, auth user prov
 - Có thể dùng hybrid database, nhưng cross-database relationship được hỗ trợ hạn chế; transaction không tự bao trùm hai database engine.
 - Xác định system of record, consistency, backup/restore, tenant isolation, index lifecycle và migration strategy trước khi chia dữ liệu.
 
-## Nguồn chính thức
+## Ví dụ trọng tâm
+
+API này minh họa document modeling, aggregation and transaction topology.
+
+```php
+$users = User::where('tenant_id', $tenantId)->where('active', true)->get();
+// Output: document query dùng connection MongoDB đã cấu hình; index/transaction semantics phụ thuộc topology.
+```
+
+## So sánh API gần nghĩa
+
+| API | Khi dùng | Khác biệt cần nhớ |
+| --- | --- | --- |
+| `where()` | Filter field indexed/type-stable | Eloquent-like syntax không xóa BSON/index/tenant concerns |
+| Aggregation | Group/project gần storage | Pipeline native, memory/index/result shape khác SQL |
+| Embedded relation | Child bounded trong aggregate | Atomic cùng document nhưng document size/lifecycle coupling |
+
+## Lưu ý khi sử dụng
+
+> [!WARNING]
+> Embedded relation giảm round-trip nhưng tăng document size; reference phù hợp aggregate tách biệt.
+
+## Tham khảo
 
 - [Laravel 13 MongoDB overview](https://laravel.com/docs/13.x/mongodb)
 - [MongoDB Laravel Integration](https://www.mongodb.com/docs/drivers/php/laravel-mongodb/current/)
@@ -115,3 +219,6 @@ Rà riêng support cho cache, atomic locks, queue, Scout, GridFS, auth user prov
 - [Transactions: requirements và limitations](https://www.mongodb.com/docs/drivers/php/laravel-mongodb/current/interact-data/transactions/)
 - [Schema Builder và indexes](https://www.mongodb.com/docs/drivers/php/laravel-mongodb/current/model-data/schema-builder/)
 - [Aggregation Builder](https://www.mongodb.com/docs/drivers/php/laravel-mongodb/current/interact-data/aggregation-builder/)
+
+- [Tài liệu Laravel 13 — laravel](https://laravel.com/docs/13.x)
+- [Quy ước nguồn và version của repo](../../docs/REFERENCES.md)
