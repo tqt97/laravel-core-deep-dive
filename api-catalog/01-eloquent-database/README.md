@@ -1,4 +1,4 @@
-# 01 · Eloquent và Database
+# Eloquent và Database
 
 Nhóm bài tra cứu API về truy vấn, ghi dữ liệu, quan hệ Eloquent, collections, schema và quan sát database. Dùng catalog này khi cần chọn đúng method, hiểu semantics hoặc kiểm tra khác biệt driver; phần invariant nghiệp vụ và thiết kế hệ thống nằm trong [topic Database/Eloquent](../../topics/05-database-eloquent/README.md).
 
