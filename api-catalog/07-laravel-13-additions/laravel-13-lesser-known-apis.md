@@ -1,10 +1,70 @@
 # Các API Laravel 13 ít được chú ý
 
-> Đối chiếu Laravel Framework 13.x ngày 29-11-2026. Các API dưới đây có điều kiện sử dụng cụ thể; xác nhận version patch, driver, middleware stack và topology trước khi áp dụng.
+> [!NOTE]
+> Laravel 13.44.1 · Đối chiếu ngày 29-11-2026. Ví dụ chưa chạy trong ứng dụng của repo; kết quả runtime phụ thuộc PHP, driver, cache store và topology triển khai.
 
-## Resolve Eloquent model ngay từ Form Request
+> [!IMPORTANT]
+> Trước khi dùng, đối chiếu `composer.lock`, middleware, database driver và package version. Bài phân biệt static evidence với runtime evidence chưa được kiểm chứng trong repo.
 
-`model()`, `modelOrFail()` và `models()` đổi identifier trong input thành Eloquent model. Nếu không truyền class, helper suy ra class từ tên field theo convention; có thể cung cấp closure để scope query trước khi tìm:
+## Mục lục
+
+- [Bảng tổng quan API](#bang-tong-quan-api)
+- [Resolve model và parse input trong Form Request](#resolve-model-va-parse-input-trong-form-request)
+- [HTTP QUERY và Markdown negotiation](#http-query-va-markdown-negotiation)
+- [JSON:API resources và discovery](#jsonapi-resources-va-discovery)
+- [Cache TTL và scheduler coordination](#cache-ttl-va-scheduler-coordination)
+- [Vitess OLAP](#vitess-olap)
+- [Flow tham khảo](#flow-tham-khao)
+- [So sánh để chọn API](#so-sanh-de-chon-api)
+- [Giới hạn bằng chứng](#gioi-han-bang-chung)
+- [Tham khảo](#tham-khao)
+
+## Bảng tổng quan API
+
+| API | Contract chính | Rủi ro cần kiểm soát |
+| --- | --- | --- |
+| `model()` | Resolve một identifier thành model hoặc `null` | Không phân biệt missing input với record ngoài tenant nếu chưa validate trước |
+| `modelOrFail()` | Resolve model bắt buộc, fail khi không tìm thấy | Scope tenant phải nằm trong query trước khi exception được tạo |
+| `models()` | Batch resolve thành Eloquent collection | Có thể partial; phải quyết định completeness và thứ tự |
+| `integer()` / `boolean()` / `enum()` / `uuid()` | Typed accessors cho request input | Cast không thay validation, range check hoặc authorization |
+| `Route::query()` | Route cho HTTP `QUERY` | Proxy, client, cache và CSRF stack có thể không hỗ trợ đồng nhất |
+| `wantsMarkdown()` / `acceptsMarkdown()` | Đọc `Accept` cho `text/markdown` | Capability khác preferred representation; cần `Vary: Accept` |
+| `response()->markdown()` | Response có media type Markdown | Không parse, render HTML hoặc sanitize Markdown |
+| `make:resource --json-api` | Scaffold resource JSON:API | Tạo file không tự tạo route, policy hay include contract |
+| `JsonApiResource` | Serialize resource object JSON:API | Attributes/relationships phải là public allowlist |
+| `toResource()` / `toResourceCollection()` | Discovery/serialize model hoặc collection | Convention không ổn định và không tự chữa N+1 |
+| `maxRelationshipDepth()` | Giới hạn include graph | Không thay authorization, query budget hoặc policy |
+| `Cache::touch()` | Gia hạn TTL value hiện hữu | Không tạo key khi miss; semantics phụ thuộc store |
+| `alwaysOnOneServer()` | Default single-server cho scheduled tasks phía sau | Cần shared lock và identity ổn định |
+| `withoutOverlapping()` | Ngăn cùng scheduled task chạy chồng | Lock expiry không phải exactly-once hoặc idempotency |
+| `isVitess()` | Nhận diện connection Vitess | Capability check không phải health/execution-plan proof |
+| `olap()` | Chạy callback dưới OLAP workload context | Không phải read-replica switch hay query optimizer |
+
+## Resolve model và parse input trong Form Request
+
+#### `model()`
+
+```php
+$project = $request->model(
+    'project_id',
+    Project::class,
+    fn (Builder $query) => $query->where('tenant_id', $request->user()->tenant_id),
+);
+
+return $project
+    ? response()->json(['id' => $project->getKey()])
+    : response()->json(['data' => null]);
+// Output: Project nếu identifier tồn tại trong tenant; null nếu lookup không resolve được.
+```
+
+**Bản chất.** `model()` lấy identifier từ input, dựng query cho class model và trả một model hoặc `null`. Closure đưa tenant scope hoặc điều kiện lookup vào cùng query. Đây là nullable lookup, không phải assertion rằng input bắt buộc tồn tại.
+
+**Khi dùng.** Dùng cho filter tùy chọn, relation có thể vắng mặt hoặc endpoint muốn tự chọn response khi resource không tồn tại. Validate format trước nếu `project_id` phải là integer/UUID.
+
+> [!WARNING]
+> `null` có thể do thiếu input, identifier sai hoặc record nằm ngoài tenant. Nếu các trường hợp phải trả 422 và 404 khác nhau, hãy validate trước rồi dùng scope tenant trong resolver; đừng resolve toàn cục rồi mới kiểm tra tenant.
+
+#### `modelOrFail()`
 
 ```php
 $project = $request->modelOrFail(
@@ -12,116 +72,364 @@ $project = $request->modelOrFail(
     Project::class,
     fn (Builder $query) => $query->where('tenant_id', $request->user()->tenant_id),
 );
+
+$this->authorize('view', $project);
+// Output: Project hợp lệ; lookup không thành công ném ModelNotFoundException, thường được map thành HTTP 404.
 ```
 
-Closure điều kiện được nhóm trước điều kiện ID. `model()` trả `null` khi thiếu/không thấy; `modelOrFail()` ném `ModelNotFoundException`; `models()` trả collection cho danh sách ID. Validate kiểu, kích thước và thứ tự ID trước khi gọi `models()`; helper không thay validation, policy hay database constraint. Tenant scope giúp tránh resolve record ngoài tenant, nhưng vẫn authorize hành động bằng policy. Nếu muốn trả 422 cho ID sai định dạng thay vì 404, validate trước khi resolve.
+**Bản chất.** `modelOrFail()` có pipeline lookup và scope như `model()`, nhưng biến miss thành exception. Nó giúp controller không phải mở nhánh `null` khi resource là bắt buộc.
 
-Typed input helpers gồm `integer()`, `float()`, `boolean()`, `string()`, `date()`, `enum()`/`enums()`, `uuid()`/`ulid()`, `interval()` và `collect()`. Với helper hỗ trợ, `strict: true` trả default khi input không đúng kiểu/giá trị mong đợi; chế độ mặc định có thể cast như `"abc"` thành `0`. Strict parsing vẫn không kiểm tra range, business rule hay tạo validation error; dùng Validator/Form Request khi client cần nhận 422. Một số date/interval parse helper ném `InvalidArgumentException` với giá trị hiện diện nhưng không hợp lệ.
+**Khi dùng.** Dùng sau validation format và trước policy hoặc nghiệp vụ cần model chắc chắn tồn tại. Không dùng để thay validation: input sai kiểu mà cần HTTP 422 phải bị chặn ở Form Request.
+
+> [!IMPORTANT]
+> Đặt tenant constraint trong closure. Lookup model trước rồi mới kiểm tra tenant có thể làm lộ record ngoài tenant qua response, timing hoặc log.
+
+#### `models()`
+
+```php
+$projects = $request->models(
+    'project_ids',
+    Project::class,
+    fn (Builder $query) => $query->where('tenant_id', $request->user()->tenant_id),
+);
+
+$foundIds = $projects->modelKeys();
+// Input [10, 12, 99], trong đó 99 ngoài tenant.
+// Output: Eloquent Collection chứa model resolve được; không tự báo lỗi partial result.
+```
+
+**Bản chất.** `models()` là batch lookup cho nhiều identifier và trả collection model. Tập kết quả không mặc nhiên giữ thứ tự input và không phải phép assert mọi identifier đều tồn tại.
+
+**Khi dùng.** Dùng cho bulk read hoặc command cần tải nhiều model cùng loại. Validate array, giới hạn kích thước, loại duplicate và định nghĩa rõ partial success trước khi gọi.
+
+> [!NOTE]
+> Nếu mọi ID bắt buộc, so sánh tập input với `modelKeys()` rồi trả lỗi cụ thể; nếu cần giữ thứ tự client, reorder theo input sau lookup. Policy vẫn phải áp dụng cho từng model hoặc tập model theo nghiệp vụ.
+
+#### `integer()` và `boolean()`
 
 ```php
 $perPage = $request->integer('per_page', 20, strict: true);
 $archived = $request->boolean('archived', default: false, strict: true);
+
+// Input per_page="abc", archived="unknown" với strict=true.
+// Output: default tương ứng thay vì coi chuỗi sai kiểu là giá trị hợp lệ.
 ```
 
-## HTTP QUERY route
+**Bản chất.** Typed accessor đọc input và trả primitive đã cast hoặc default trong trường hợp strict không chấp nhận giá trị. Nó giải quyết parse tại request boundary, không chạy rule range, required, authorization hay business validation.
+
+**Khi dùng.** Dùng để chuẩn hóa option tùy chọn trước khi truyền vào query/paginator. Dùng Validator/Form Request cho `per_page` phải nằm trong 1–100 hoặc field bắt buộc phải xuất hiện.
+
+> [!WARNING]
+> Đừng coi `integer()` là chống input xấu: `0`, số âm và giá trị quá lớn vẫn có thể là integer hợp lệ về mặt kiểu. Test riêng type error, boundary range và missing field.
+
+#### `enum()`, `enums()`, `uuid()` và `ulid()`
+
+```php
+$sort = $request->enum('sort', SortOrder::class, SortOrder::Newest);
+$ids = $request->enums('ids', OrderId::class, default: []);
+$requestId = $request->uuid('request_id');
+$jobId = $request->ulid('job_id');
+
+// Output: enum/UUID/ULID đúng contract hoặc default/null theo accessor; parse thành công không cấp quyền truy cập record.
+```
+
+**Bản chất.** Các accessor chuyển input về enum/value object tương ứng. `enum()` phù hợp một giá trị; `enums()` phù hợp danh sách. UUID/ULID được parse theo định dạng định danh, không kiểm tra record tồn tại.
+
+**Khi dùng.** Dùng để tách parsing khỏi controller và để downstream nhận kiểu rõ ràng. Kết hợp validation khi giá trị phải thuộc allowlist nghiệp vụ hoặc field bắt buộc phải xuất hiện.
+
+> [!NOTE]
+> Negative case phải bao gồm enum không tồn tại, UUID/ULID malformed và danh sách có phần tử lỗi. Không dùng fallback mặc định để biến input bắt buộc thành lựa chọn hợp lệ ngoài ý muốn.
+
+## HTTP QUERY và Markdown negotiation
+
+#### `Route::query()`
 
 ```php
 Route::query('/catalog/search', SearchCatalogController::class)
     ->middleware(['auth', 'throttle:search']);
+
+// Output: HTTP QUERY /catalog/search được dispatch; GET cùng URI không match route này.
 ```
 
-`Route::query()` đăng ký HTTP `QUERY`, phù hợp protocol cho tiêu chí đọc nằm trong request body. Method này chưa được mọi client, proxy, cache và tooling xử lý đồng nhất; payload lớn cũng không tự làm truy vấn nhanh hơn. Web middleware vẫn áp CSRF cho QUERY. `Route::any()` cũng match QUERY nên route rộng cần review. Quyết định method dựa interoperability, cache semantics và API contract, không vì muốn tránh giới hạn GET.
+**Bản chất.** `Route::query()` đăng ký route cho HTTP method `QUERY`, hữu ích khi tiêu chí đọc cần truyền trong request body. Nó không biến request thành POST và không tự thay đổi auth, throttle, CSRF hay authorization.
 
-## Markdown content negotiation
+**Khi dùng.** Chỉ dùng khi gateway, proxy, client SDK, OpenAPI tooling và observability hiểu method này. Với public API cần tương thích rộng, GET query string hoặc POST search body thường ít rủi ro hơn.
+
+> [!WARNING]
+> `Route::any()` hoặc route fallback có thể bắt `QUERY` trước route chuyên biệt. Test qua HTTP client và gateway thật, đồng thời kiểm tra web middleware; đừng chỉ assert router unit test.
+
+#### `wantsMarkdown()`
 
 ```php
-if ($request->wantsMarkdown()) {
-    return response()->markdown($article->markdown, 200, ['Vary' => 'Accept']);
-}
+$response = $request->wantsMarkdown()
+    ? response()->markdown($article->markdown, headers: ['Vary' => 'Accept'])
+    : response()->view('articles.show', ['article' => $article]);
 
-return response()->view('articles.show', ['article' => $article]);
+// Accept: text/markdown, text/html => Output: Content-Type text/markdown.
+// Accept: text/html => Output: fallback Content-Type text/html.
 ```
 
-`wantsMarkdown()` kiểm tra `text/markdown` là định dạng được ưu tiên nhất; `acceptsMarkdown()` chỉ hỏi định dạng có nằm trong danh sách chấp nhận hay không. Response factory đặt content type `text/markdown` và nhận status/headers. Khi cùng URL trả nhiều representation, `Vary: Accept` giúp cache phân biệt; vẫn cấu hình cache policy đúng với dữ liệu nhạy cảm. Negotiation không cấp quyền. Markdown thô không tự thành HTML an toàn; nếu chuyển đổi sang HTML, sanitize ở đúng boundary.
+**Bản chất.** `wantsMarkdown()` đọc thứ tự ưu tiên trong `Accept` và trả `true` khi Markdown là representation được ưu tiên. Nó không parse Markdown, không kiểm tra quyền và không quyết định client render an toàn.
 
-## JSON:API Resources và model discovery
+**Khi dùng.** Dùng để chọn representation chính khi endpoint công bố Markdown cùng fallback HTML/JSON. Response thay đổi theo `Accept` phải có `Vary: Accept` nếu đi qua shared cache.
 
-Laravel 13 có `JsonApiResource` để tạo document theo JSON:API (`application/vnd.api+json`). Tạo resource bằng Artisan:
+> [!NOTE]
+> Oracle phải kiểm tra cả `Content-Type` lẫn body với header có nhiều media type/q-value. `wantsMarkdown() === true` chỉ có ý nghĩa sau khi authorization đã pass.
+
+#### `acceptsMarkdown()`
+
+```php
+if ($request->acceptsMarkdown() && $article->hasMarkdownExport()) {
+    return response()->markdown($article->markdown, headers: ['Vary' => 'Accept']);
+}
+
+return response()->json(['message' => 'Markdown representation is unavailable']);
+// Output: true chỉ nghĩa là client chấp nhận text/markdown; không nghĩa Markdown là format ưu tiên.
+```
+
+**Bản chất.** `acceptsMarkdown()` kiểm tra capability của client trong `Accept`; khác `wantsMarkdown()`, nó không trả lời format nào được ưu tiên nhất. Đây là negotiation input, không phải permission.
+
+**Khi dùng.** Dùng khi Markdown là capability phụ, ví dụ export hoặc link download, và server còn quyết định schema/fallback theo policy. Nếu cần chọn một representation theo q-value, chọn `wantsMarkdown()`.
+
+> [!WARNING]
+> Với `Accept: text/html, text/markdown;q=0.5`, `acceptsMarkdown()` có thể true nhưng không nên được chọn Markdown làm format chính. Đây là negative case bắt buộc trong test negotiation.
+
+#### `response()->markdown()`
+
+```php
+return response()->markdown(
+    content: $article->markdown,
+    status: 200,
+    headers: ['Vary' => 'Accept'],
+);
+// Output: HTTP 200 với Content-Type text/markdown; charset=UTF-8 và body là chuỗi Markdown.
+```
+
+**Bản chất.** Response factory đóng gói Markdown với status và headers tùy chọn. Nó không chuyển Markdown thành HTML, không escape link/image và không sanitize HTML có thể được nhúng.
+
+**Khi dùng.** Dùng khi contract public công bố media type `text/markdown`. Không dùng nó như security boundary cho nội dung người dùng; bước render sang HTML phải có sanitizer phù hợp.
+
+> [!IMPORTANT]
+> Test phải kiểm tra `Content-Type`, status và cache variation. Nếu Markdown do user authoring, sanitize ở renderer/consumer boundary; negotiation không thay thế CSP, escaping hoặc authorization.
+
+## JSON:API resources và discovery
+
+#### `make:resource --json-api`
 
 ```shell
 php artisan make:resource PostResource --json-api
+# Output: tạo scaffold resource JSON:API theo namespace/convention của ứng dụng.
 ```
 
-Ví dụ resource khai báo rõ field công khai và relationship:
+**Bản chất.** Flag chọn scaffold JSON:API thay vì resource JSON thông thường. Đây là generator lúc development; nó không tự đăng ký route, policy, filter, include hoặc authorization.
+
+**Khi dùng.** Dùng khi project đã chọn JSON:API document contract và muốn resource mới bắt đầu từ đúng base class. Sau khi generate vẫn phải review type, id, attributes, relationships và versioning.
+
+> [!NOTE]
+> Assertion có giá trị là file generated kế thừa đúng base class và response runtime có media type/schema JSON:API. Artisan exit code 0 chỉ chứng minh scaffold được tạo.
+
+#### `JsonApiResource`
 
 ```php
-use Illuminate\Http\Resources\JsonApi\JsonApiResource;
-
-class PostResource extends JsonApiResource
+final class PostResource extends JsonApiResource
 {
-    public $attributes = ['title', 'body', 'created_at'];
+    public $attributes = ['title', 'created_at'];
 
     public $relationships = [
         'author' => UserResource::class,
     ];
 }
+// Output: resource object chỉ công khai attributes/relationships được khai báo.
 ```
 
+**Bản chất.** `JsonApiResource` là representation layer biến model thành resource object JSON:API. `attributes` và `relationships` là public allowlist; chúng không tự query authorization hoặc policy.
+
+**Khi dùng.** Dùng khi client cần `type`, `id`, attributes và relationship theo JSON:API thay vì mảng model tự do. Tách resource khỏi model để schema public không tự đổi khi database thêm cột.
+
+> [!WARNING]
+> `include=author,comments` phải qua allowlist, authorization và eager loading. Relationship không kiểm soát có thể gây N+1, payload phình hoặc lộ dữ liệu; resource không tự authorize field.
+
+#### `toResource()`
+
 ```php
-return $post->toResource();
+$resource = $post->toResource(PostResource::class);
+// Output: PostResource gắn với một Post; resource object chỉ được serialize khi response được gửi.
 ```
 
-`toResource()` và `toResourceCollection()` dò resource theo convention; truyền class tường minh hoặc dùng `#[UseResource]` khi convention không phù hợp. JSON:API hỗ trợ `?include=author,comments`, nested include, sparse fieldsets như `fields[posts]=title,created_at` và resource type/id có thể tùy chỉnh qua `toType()`/`toId()`. Có thể giới hạn độ sâu include bằng `JsonApiResource::maxRelationshipDepth(3)`.
+**Bản chất.** `toResource()` tạo resource cho một model. Class có thể truyền tường minh hoặc discovery theo convention/metadata như `#[UseResource]`; method không tự eager-load quan hệ và không tự authorize model.
 
-Chỉ đưa relationship vào allowlist khi thực sự muốn client include được; eager-load theo include để tránh N+1 và giới hạn độ sâu để tránh query/response phình lớn. `includePreviouslyLoadedRelationships()` có thể xuất mọi relation đã eager-load bất kể client yêu cầu, nên dùng cẩn trọng. Resource serialization không tự triển khai filter/sort JSON:API, không authorize field/relationship và không thay policy. Hãy kiểm tra schema compatibility như một phần API versioning.
+**Khi dùng.** Dùng cho single-resource response với mapping model → representation tập trung. Truyền class tường minh ở public boundary nếu một model có nhiều schema hoặc convention không ổn định.
 
-## Gia hạn TTL mà không đọc rồi ghi lại: `Cache::touch`
+> [!NOTE]
+> Test nên assert resource class và field allowlist, sau đó mới assert JSON. Discovery đúng tên không chứng minh policy đã chạy; authorize model trước khi serialize.
+
+#### `toResourceCollection()`
 
 ```php
-$extended = Cache::touch('report:42', now()->addMinutes(10));
+$resources = Post::query()
+    ->latest()
+    ->paginate()
+    ->toResourceCollection(PostResource::class);
+// Output: resource collection giữ items của paginator và metadata/links phân trang.
+```
 
-if (! $extended) {
-    // Key không tồn tại hoặc store không gia hạn thành công.
+**Bản chất.** `toResourceCollection()` serialize collection hoặc paginator bằng resource class. Nó giữ semantics collection; không nên thay bằng map thủ công nếu endpoint cần pagination links/meta.
+
+**Khi dùng.** Dùng cho list response có representation contract thống nhất. Eager-load relation trước khi serialize và giới hạn include theo request; resource collection không chữa N+1.
+
+> [!WARNING]
+> Đo query count và payload khi list nhiều item. Pagination không tạo snapshot nhất quán giữa các query; endpoint vẫn cần ordering/cursor phù hợp khi dữ liệu thay đổi.
+
+#### `JsonApiResource::maxRelationshipDepth()`
+
+```php
+JsonApiResource::maxRelationshipDepth(3);
+// Output: include relationship sâu hơn 3 cấp bị từ chối theo depth policy.
+```
+
+**Bản chất.** API đặt trần traversal cho relationship include lồng nhau. Đây là guard cho graph depth và payload/query budget, không phải query timeout hay authorization.
+
+**Khi dùng.** Đặt giới hạn theo payload budget và graph domain trước khi mở include cho client. Parse, allowlist, authorize và eager-load relationship sau khi biết include hợp lệ.
+
+> [!IMPORTANT]
+> Negative case phải gửi include vượt depth và relationship không allowlist. Expected result là lỗi contract rõ ràng, không âm thầm serialize toàn graph; depth limit không thay policy hoặc giới hạn số record.
+
+## Cache TTL và scheduler coordination
+
+#### `Cache::touch()`
+
+```php
+$refreshed = Cache::touch('report:42', now()->addMinutes(10));
+
+if (! $refreshed) {
+    // Key không tồn tại hoặc store không gia hạn được TTL.
 }
+// Output: true khi entry hiện hữu được gia hạn; false khi không thể touch.
 ```
 
-`touch()` giữ nguyên value và gia hạn expiration; nhận số giây, `DateInterval` hoặc `DateTimeInterface`, trả `true` khi gia hạn thành công và `false` nếu key không tồn tại. Nó không tạo cache entry mới. So với `get()` + `put()`, không cần lấy payload về application rồi ghi lại; so với `remember()`, không tính lại value khi miss. Custom cache store phải triển khai `touch` theo contract Laravel 13; xác minh driver cụ thể trước khi dựa vào TTL semantics.
+**Bản chất.** `touch()` gia hạn expiration nhưng giữ nguyên value, nhận TTL dạng giây, `DateInterval` hoặc `DateTimeInterface` tùy contract. Khác `get()` + `put()`, payload không phải đi qua application; khác `remember()`, miss không làm callback tính lại value.
 
-## Schedule nhiều node: default single-server
+**Khi dùng.** Dùng cho lease-like cache hoặc session hint cần kéo dài khi còn hoạt động. Cache không phải source of truth; cần behavior khi `false`, store timeout hoặc key bị eviction.
+
+> [!WARNING]
+> Custom store phải triển khai đúng touch semantics. Integration test phải chạy trên driver production; fake có thể cho `true` nhưng không chứng minh TTL thực tế được cập nhật.
+
+#### `Schedule::alwaysOnOneServer()`
 
 ```php
 Schedule::alwaysOnOneServer();
 
-Schedule::command('billing:reconcile')
-    ->everyFiveMinutes()
-    ->withoutOverlapping(10);
+Schedule::command('billing:reconcile')->everyFiveMinutes();
+// Output: task đủ điều kiện định nghĩa sau đó mặc định dùng single-server lock.
 ```
 
-`alwaysOnOneServer()` áp `onOneServer()` cho scheduled task đủ điều kiện được định nghĩa sau đó; closure không tên không tham gia vì thiếu identity ổn định. Nó tránh nhiều scheduler host cùng enqueue/chạy task, còn `withoutOverlapping()` ngăn cùng task overlap. Cả hai cần shared lock-capable cache; chúng không thay idempotency, retry hoặc recovery của side effect. Đặt default trước các task cần áp dụng và kiểm tra lock expiry khi task có thể chạy lâu.
+**Bản chất.** `alwaysOnOneServer()` đặt default để scheduled task chạy trên một node trong cluster scheduler. Việc chọn node dựa vào shared lock store và identity event; nó không biến task thành exactly-once.
 
-## OLAP workload trên Vitess/PlanetScale
+**Khi dùng.** Dùng khi nhiều scheduler node cùng tick và task không nên được mỗi node dispatch một lần. Gọi trước các task cần default; bảo đảm lock store dùng chung và identity ổn định.
+
+> [!IMPORTANT]
+> Nếu lock store không shared, mỗi node có thể tưởng mình là node duy nhất. Task vẫn phải idempotent vì process có thể chết sau side effect nhưng trước khi lock state được quan sát đầy đủ.
+
+#### `withoutOverlapping()`
 
 ```php
-$totals = DB::connection('mysql')->olap(fn ($connection) =>
-    $connection->table('orders')
-        ->selectRaw('customer_id, sum(total) as total')
-        ->groupBy('customer_id')
-        ->get()
-);
+Schedule::command('reports:build')
+    ->everyMinute()
+    ->withoutOverlapping(10);
+// Output: lần chạy mới bị bỏ qua khi lock của task còn hiệu lực; TTL lock tối đa 10 phút.
 ```
 
-MySQL connection có `isVitess()` để nhận diện Vitess/PlanetScale. `olap()` chuyển workload cho cả read/write connections trong callback rồi khôi phục OLTP kể cả khi callback ném exception; trên MySQL không dùng Vitess callback chạy bình thường và không đổi workload. Đây không phải switch sang replica, không tự tối ưu query, và không làm query phân tích phù hợp với latency của request. Dùng trên connection/topology hỗ trợ, thường đặt báo cáo nặng vào queue hoặc read path riêng.
+**Bản chất.** `withoutOverlapping()` tạo mutex cho cùng scheduled event, ngăn lần chạy mới bắt đầu khi lần trước còn lock. Tham số phút là thời gian lock tối đa, không phải timeout để process hiện tại bị kill.
 
-## Checklist khi đưa API mới vào production
+**Khi dùng.** Dùng khi cùng command không thể chạy song song do tranh chấp tài nguyên hoặc side effect. Chọn TTL lớn hơn runtime bình thường nhưng có recovery cho job chết; kết hợp idempotency và unique business key.
 
-- Xác minh method/namespace tồn tại trong version đã khóa ở `composer.lock`; nhánh docs `13.x` là rolling.
-- Với request helper: tách parse/cast, validation, authorization và persistence allowlist.
-- Với HTTP/output: ghi method, status, headers, cache, CSRF và content negotiation.
-- Với cache/scheduler/database: xác minh driver, atomicity, consistency, lock topology và hành vi khi process chết.
-- Với JSON:API: kiểm tra field/relationship exposure, eager loading, include depth và compatibility.
-- Viết integration check trên driver/provider mục tiêu; fake không chứng minh production store hoạt động.
+> [!WARNING]
+> TTL quá ngắn cho phép overlap khi task vẫn chạy; TTL quá dài có thể block task sau crash. API không bảo đảm retry, delivery hay exactly-once, và không thay `alwaysOnOneServer()` trong cluster.
 
-## Nguồn chính thức
+## Vitess OLAP
+
+#### `Connection::isVitess()`
+
+```php
+$usesVitess = DB::connection('mysql')->isVitess();
+// Output: bool cho biết connection nhận diện được topology/driver Vitess.
+```
+
+**Bản chất.** `isVitess()` là capability check trên connection. Nó không phải health check, không chứng minh query dùng replica nào và không đo execution plan.
+
+**Khi dùng.** Dùng để chọn nhánh hỗ trợ riêng cho Vitess như `olap()` hoặc guard feature theo topology. Không dùng bool này để suy luận query luôn nhanh, consistent hoặc rẻ.
+
+> [!NOTE]
+> Test cần connection/driver mục tiêu và assert behavior của nhánh Vitess. Mock trả `true` chỉ kiểm tra branch; không chứng minh routing, transaction semantics hay schema compatibility.
+
+#### `Connection::olap()`
+
+```php
+$totals = DB::connection('mysql')->olap(
+    fn ($connection) => $connection->table('orders')
+        ->selectRaw('customer_id, SUM(total) AS total')
+        ->groupBy('customer_id')
+        ->get(),
+);
+// Output: collection aggregate; workload context được khôi phục sau callback, kể cả khi callback throw.
+```
+
+**Bản chất.** `olap()` chạy callback dưới OLAP workload context của connection hỗ trợ Vitess/PlanetScale rồi khôi phục context OLTP. Callback vẫn trả dữ liệu theo query builder; API không tự rewrite SQL hoặc tối ưu aggregate.
+
+**Khi dùng.** Dùng cho báo cáo/aggregate thực sự cần semantics OLAP của topology. Tách khỏi request latency-sensitive khi có thể, giới hạn scan và đo execution plan trên topology production.
+
+> [!IMPORTANT]
+> `olap()` không phải read-replica switch. Verify engine hỗ trợ, transaction/read-after-write expectation và chi phí scan; trên connection không hỗ trợ, behavior phải được kiểm tra thay vì suy luận từ sample.
+
+## Flow tham khảo
+
+```php
+$data = $request->validate([
+    'project_id' => ['required', 'integer'],
+]);
+
+$project = $request->modelOrFail(
+    'project_id',
+    Project::class,
+    fn (Builder $query) => $query->where('tenant_id', $request->user()->tenant_id),
+);
+
+$this->authorize('view', $project);
+
+return $request->wantsMarkdown()
+    ? response()->markdown($project->description, headers: ['Vary' => 'Accept'])
+    : response()->json(['data' => $project->toResource(ProjectResource::class)]);
+// Output: input sai kiểu -> 422; thiếu/ngoài tenant -> 404; bị cấm -> 403;
+// input hợp lệ -> representation phù hợp với Accept sau authorization.
+```
+
+Flow này tách validation, tenant-scoped lookup, authorization và representation. Không API nào trong chuỗi tự cấp guarantee cho boundary còn lại.
+
+## So sánh để chọn API
+
+| Tình huống | Chọn | Vì sao không chọn API còn lại |
+| --- | --- | --- |
+| Relation tùy chọn | `model()` | `modelOrFail()` tạo 404 dù nghiệp vụ muốn fallback |
+| Resource bắt buộc | `modelOrFail()` | `model()` buộc caller tự xử lý `null` |
+| Tải nhiều ID | `models()` | Single resolver không diễn đạt partial/completeness của batch |
+| Cần parse primitive | `integer()`/`boolean()` | Cast không thay validation range hoặc required |
+| Markdown là format ưu tiên | `wantsMarkdown()` | `acceptsMarkdown()` chỉ nói client có capability |
+| Markdown là capability phụ | `acceptsMarkdown()` | `wantsMarkdown()` có thể chọn sai khi format khác có q-value cao hơn |
+| Chỉ gia hạn cache value | `Cache::touch()` | `get()` + `put()` tạo payload round-trip và race window |
+| Nhiều scheduler node | `alwaysOnOneServer()` | `withoutOverlapping()` chỉ bảo vệ một event khỏi chạy chồng |
+| Một event không được overlap | `withoutOverlapping()` | Single-server default không ngăn cùng event chạy lại |
+| Single model representation | `toResource()` | Collection API giữ semantics list/pagination |
+| List/paginator representation | `toResourceCollection()` | `toResource()` không diễn đạt collection metadata |
+| Kiểm tra topology | `isVitess()` | Không dùng `olap()` chỉ để hỏi connection có phải Vitess |
+| Chạy aggregate theo workload | `olap()` | `isVitess()` không thay đổi workload context |
+
+## Giới hạn bằng chứng
+
+- **Static evidence:** nội dung và ví dụ được đối chiếu với contract/tài liệu Laravel 13 và các bài liên quan trong repo.
+- **Chưa có runtime evidence:** ví dụ chưa chạy trong ứng dụng của repo; chưa chứng minh behavior trên PHP patch version, cache driver production, scheduler cluster, gateway QUERY hoặc Vitess/PlanetScale topology.
+- **Khi tích hợp:** viết integration test cho status/header, exception mapping, tenant boundary, query count, TTL thực tế, distributed lock và execution plan trước khi dùng production.
+
+## Tham khảo
 
 - [Laravel 13 release notes](https://laravel.com/docs/13.x/releases)
 - [Requests](https://laravel.com/docs/13.x/requests)
@@ -132,3 +440,4 @@ MySQL connection có `isVitess()` để nhận diện Vitess/PlanetScale. `olap(
 - [Cache](https://laravel.com/docs/13.x/cache)
 - [Database: Vitess OLAP](https://laravel.com/docs/13.x/database#running-analytical-queries-on-vitess)
 - [Task Scheduling](https://laravel.com/docs/13.x/scheduling)
+- [Quy ước nguồn và version của repo](../../docs/REFERENCES.md)
