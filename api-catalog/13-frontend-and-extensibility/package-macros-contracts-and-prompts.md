@@ -1,29 +1,167 @@
 # Macros, contracts và Laravel Prompts
 
-## Macro và mixin
+> [!NOTE]
+> Laravel 13.44.1 · Đối chiếu ngày 29-11-2026. Ví dụ chưa chạy trong ứng dụng của repo; provider boot, TTY và package loading cần kiểm chứng runtime.
 
-Macro thêm behavior vào class đã có; mixin đăng ký một nhóm method. Dùng khi behavior có vocabulary chung và ownership rõ. Đăng ký trong provider, tránh side effect ẩn trong file được load không xác định; kiểm tra collision tên và thứ tự boot.
+> [!IMPORTANT]
+> Macro là global runtime surface, contract là capability seam, prompt là input adapter. Không dùng một abstraction để thay thế responsibility của abstraction khác.
 
-## Contracts
+## Mục lục
 
-Laravel contracts là interface seam cho adapter/framework capability. Type-hint contract giúp caller biết behavior cần thiết, nhưng không tự đảm bảo implementation có cùng latency, retry, transaction hoặc consistency. Những invariant đó phải ghi trong interface documentation và contract test.
+- [Bảng tổng quan API](#bang-tong-quan-api)
+- [Runtime extension](#runtime-extension)
+- [Contract seam](#contract-seam)
+- [Prompt input](#prompt-input)
+- [Flow tham khảo](#flow-tham-khao)
+- [So sánh để chọn API](#so-sanh-de-chon-api)
+- [Giới hạn bằng chứng](#gioi-han-bang-chung)
+- [Tham khảo](#tham-khao)
 
-## Prompts
+## Bảng tổng quan API
 
-CLI prompt cần input validation, non-interactive mode, secret masking và exit code ổn định. Một command chạy trong scheduler/CI không được treo vì đang chờ `ask()`.
+| API | Contract | Rủi ro chính |
+| --- | --- | --- |
+| `Macroable::macro()` | Thêm một method runtime vào class | Global collision, load order, static analysis |
+| `Macroable::mixin()` | Đăng ký nhóm macro từ object | Reflection/replace policy và method visibility |
+| Contract interface | Capability seam cho consumer/adapter | Interface không tự định nghĩa latency/retry/consistency |
+| `text()` / `ask()` | Nhập text interactive | TTY/non-interactive và validation |
+| `secret()` | Nhập secret không echo | Không log/serialize; CI cần secret source khác |
 
-## Nguyên tắc mở rộng
+## Runtime extension
 
-Nếu chỉ có một implementation và không có test seam, giữ code đơn giản. Nếu có nhiều adapter, đặt interface ở nơi caller cần biết và giữ provider wiring ở composition root; xem [extensibility topic](../../topics/19-extensibility-and-packages/README.md).
+#### `Macroable::macro()`
 
-## Quyết định về hợp đồng
+```php
+Str::macro('maskId', function (string $id): string {
+    return substr($id, 0, 4).'…';
+});
 
-API này đáng học vì the mechanism described by package macros contracts and prompts. Ghi rõ input, authorization/context, representation và side-effect boundary; không dùng một happy path để suy ra contract đầy đủ.
+$masked = Str::maskId('usr_123456');
+// Output: usr_…; method tồn tại sau khi provider đăng ký macro.
+```
 
-## Tình huống phản chứng
+**Bản chất.** `macro()` gắn callable vào class dùng `Macroable`; method được gọi qua `__call`/`__callStatic`. Đây là extension global trong process, không phải dependency injection theo consumer.
 
-Thiết kế request/fixture khiến a package provider or macro is loaded in an unexpected order. Quyết định explicit là reject, conflict, retry, compensate hay eventual consistency; assert cả status/exception lẫn state sau request.
+**Khi dùng.** Dùng cho vocabulary nhỏ, ổn định và có ownership rõ; đăng ký trong provider/package boot và giữ return/type contract giống method native.
 
-## Bằng chứng kiểm chứng
+> [!WARNING]
+> Macro trùng tên có thể ghi đè behavior hoặc phụ thuộc provider load order. Test boot context, collision và package không được load; không dùng macro để che domain service lớn.
 
-Proof riêng của package macros contracts and prompts là the state transition and correlation evidence for package macros contracts and prompts. Kiểm tra response cùng DB/cache/job/event/audit liên quan; nếu phụ thuộc version/driver, ghi matrix. Khi chưa có runtime, chỉ bàn giao recipe và expected evidence.
+#### `Macroable::mixin()`
+
+```php
+final class MoneyMacros
+{
+    public function asMinor(): Closure
+    {
+        return fn (Money $money): int => $money->minor;
+    }
+}
+
+Money::mixin(new MoneyMacros(), replace: false);
+// Output: macro từ mixin được đăng ký; method hiện hữu không bị thay với replace=false.
+```
+
+**Bản chất.** `mixin()` đăng ký nhiều macro từ public methods của object mixin. `replace` quyết định có ghi đè method/macro đã tồn tại hay không.
+
+**Khi dùng.** Dùng khi package sở hữu một nhóm behavior liên quan và muốn đăng ký nhất quán.
+
+> [!NOTE]
+> Reflection/method visibility và replace policy là một phần contract. Contract test phải kiểm tra method nào được đăng ký và behavior khi provider boot hai lần.
+
+## Contract seam
+
+#### Contract interface
+
+```php
+interface InvoiceRenderer
+{
+    public function render(Invoice $invoice): RenderedInvoice;
+}
+
+final class InvoiceService
+{
+    public function __construct(private InvoiceRenderer $renderer) {}
+}
+// Output: consumer phụ thuộc capability; implementation có thể là HTML, PDF hoặc fake.
+```
+
+**Bản chất.** Interface là seam type-level giữa consumer và adapter. Signature chỉ mô tả shape; latency, retry, transaction, consistency và resource ownership phải nằm trong contract docs/test.
+
+**Khi dùng.** Đặt contract ở phía consumer cần capability, bind implementation tại composition root và viết contract test cho mọi adapter.
+
+> [!IMPORTANT]
+> Hai implementation cùng satisfy interface vẫn có thể khác semantics. Test invariant caller thực sự dựa vào: duplicate, timeout, idempotency, encoding và failure mapping.
+
+## Prompt input
+
+#### `text()` và `ask()`
+
+```php
+$name = text('Tên package?', default: 'acme/core');
+$name = trim($name);
+if ($name === '') {
+    throw new InvalidArgumentException('Package name is required.');
+}
+// Output: string đã nhập/giá trị mặc định; validation và exit policy do command quyết định.
+```
+
+**Bản chất.** `text()`/`ask()` là input adapter đọc text từ TTY, có default/validation callback tùy API. Chúng không phải domain validation hoặc config source duy nhất.
+
+**Khi dùng.** Dùng trong interactive command; cung cấp option/env equivalent và `--no-interaction` policy cho CI/scheduler.
+
+> [!WARNING]
+> Command có thể chạy không có TTY. Test non-interactive, empty input, validation retry và exit code; không để prompt là hidden requirement trước mutation/deploy.
+
+#### `secret()`
+
+```php
+$token = secret('API token:');
+if ($token === '') {
+    $this->error('Token is required.');
+    return self::INVALID;
+}
+// Output: token nhập không echo; giá trị không được đưa vào output/log/exception context.
+```
+
+**Bản chất.** `secret()` đọc input không echo trên terminal; nó không mã hóa, lưu trữ, rotate hoặc tự redact mọi log của command.
+
+**Khi dùng.** Dùng cho credential nhập thủ công; CI nên lấy từ env/secret manager/option được quản lý.
+
+> [!IMPORTANT]
+> Không truyền token trong process argument hoặc exception message. Test empty input, non-TTY fallback và redaction của log/error path.
+
+## Flow tham khảo
+
+```php
+Str::macro('maskId', fn (string $id) => substr($id, 0, 4).'…');
+
+$masked = Str::maskId($id);
+// Output: macro được gọi sau provider boot; collision/version policy phải được kiểm soát.
+```
+
+Package nên sở hữu registration, contract test và rollback strategy cho macro. Consumer không nên phụ thuộc macro nếu package chưa được boot trong context đó.
+
+## So sánh để chọn API
+
+| Tình huống | Chọn | Vì sao không chọn API khác |
+| --- | --- | --- |
+| Một behavior nhỏ dùng chung | `macro()` | Global surface và collision vẫn phải kiểm soát |
+| Nhiều macro cùng ownership | `mixin()` | Replace/reflection policy phức tạp hơn |
+| Adapter cần capability seam | Contract interface | Interface không tự đảm bảo non-functional behavior |
+| Dependency cần trace/test | Constructor injection | Rõ hơn macro/service locator |
+| Text interactive | `text()`/`ask()` | Cần non-interactive fallback |
+| Credential nhập tay | `secret()` | Không tự lưu/rotate/redact ngoài terminal |
+
+## Giới hạn bằng chứng
+
+- **Static evidence:** macro, mixin, contract và prompt card được đối chiếu với rule và Laravel docs.
+- **Chưa có runtime evidence:** chưa chạy provider boot order, package discovery, collision, TTY/CI hoặc secret redaction trên process log thật.
+- **Khi tích hợp:** test registration idempotency, collision, adapter contract, non-TTY, exit code, output redaction và package load failure.
+
+## Tham khảo
+
+- [Laravel Macros](https://laravel.com/docs/13.x/helpers#macros)
+- [Laravel Prompts](https://laravel.com/docs/13.x/prompts)
+- [Contracts](https://laravel.com/docs/13.x/contracts)
+- [Quy ước nguồn và version của repo](../../docs/REFERENCES.md)
