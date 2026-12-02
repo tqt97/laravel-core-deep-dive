@@ -27,8 +27,10 @@
 | `DB::beginTransaction()` | Mở transaction thủ công | Tự rollback mọi nhánh lỗi |
 | `commit()` | Kết thúc transaction và persist DB work | Queue/provider delivery sau commit |
 | `rollBack()` | Hủy DB work chưa commit | Undo email/HTTP/file đã chạy |
+| `DB::transactionLevel()` | Đọc transaction nesting hiện tại | Không chứng minh outer transaction sẽ commit |
 | `DB::transaction(..., attempts: N)` | Retry transaction khi deadlock phù hợp | Idempotency cho side effect trong closure |
 | `lockForUpdate()` | Pessimistic row lock trong transaction | Index/condition đúng và lock trên replica |
+| `sharedLock()` | Shared/read lock trong transaction | Không ngăn mọi kiểu write hoặc thay thế invariant |
 | `useWritePdo()` | Đọc writer để tránh lag tức thời | Replica synchronization toàn hệ thống |
 | `afterCommit()` | Dispatch sau DB commit | Exactly-once queue delivery |
 | Outbox | Durable intent cùng business state | Consumer xử lý exactly-once |
@@ -72,7 +74,7 @@ $order = DB::transaction(function () use ($orderId): Order {
 **Khi dùng.** Giữ transaction ngắn, lock sau khi có predicate/index rõ và không gọi network/email/file bên trong. Domain invariant phải được kiểm tra trong transaction, không chỉ ở controller trước đó.
 
 > [!IMPORTANT]
-> Oracle: ép lỗi sau khi ghi ledger nhưng trước khi closure kết thúc phải để cả order và ledger không tồn tại ở transaction đó; email/provider bên ngoài DB không được giả định rollback.
+> Khi kiểm tra, ép lỗi sau khi ghi ledger nhưng trước khi closure kết thúc phải để cả order và ledger không tồn tại ở transaction đó; email/provider bên ngoài DB không được giả định rollback.
 
 #### `DB::beginTransaction()`
 
@@ -96,7 +98,7 @@ try {
 **Khi dùng.** Chỉ dùng khi closure abstraction không đủ hoặc cần savepoint/phase rõ. Với flow thông thường, `DB::transaction()` dễ audit hơn và giảm nguy cơ connection bị giữ transaction mở.
 
 > [!WARNING]
-> Oracle: mọi exception path phải gọi rollback đúng connection; kiểm tra long-lived worker sau lỗi không còn transaction mở hoặc lock giữ lại cho job kế tiếp.
+> Khi kiểm tra, mọi exception path phải gọi rollback đúng connection; kiểm tra long-lived worker sau lỗi không còn transaction mở hoặc lock giữ lại cho job kế tiếp.
 
 #### `commit()`
 
@@ -119,7 +121,7 @@ try {
 **Khi dùng.** Chỉ gọi khi caller chắc chắn mọi invariant đã đạt và transaction depth/connection đúng. Với flow thông thường, ưu tiên `DB::transaction()` để framework sở hữu commit point và exception handling.
 
 > [!IMPORTANT]
-> Oracle: lỗi xảy ra trước `commit()` phải không làm business state visible; sau `commit()` không được giả định có thể rollback bằng cách ném exception ở code phía sau.
+> Khi kiểm tra, lỗi xảy ra trước `commit()` phải không làm business state visible; sau `commit()` không được giả định có thể rollback bằng cách ném exception ở code phía sau.
 
 #### `rollBack()`
 
@@ -142,16 +144,44 @@ try {
 **Khi dùng.** Dùng trong manual transaction khi caller thực sự sở hữu mọi exception path. Không nuốt exception sau rollback; nếu có nested transaction/savepoint, phải hiểu driver và transaction depth đang được framework quản lý ra sao.
 
 > [!WARNING]
-> Oracle: inject lỗi sau external side effect nhưng trước `rollBack()`; DB phải trở về state cũ nhưng side effect vẫn tồn tại và phải được xử lý bằng outbox/compensation, không phải rollback giả.
+> Khi kiểm tra, inject lỗi sau external side effect nhưng trước `rollBack()`; DB phải trở về state cũ nhưng side effect vẫn tồn tại và phải được xử lý bằng outbox/compensation, không phải rollback giả.
+
+#### `DB::transactionLevel()`
+
+```php
+DB::transaction(function (): void {
+    $outerLevel = DB::transactionLevel();
+
+    $innerLevel = DB::transaction(function (): int {
+        return DB::transactionLevel();
+    });
+
+    logger()->debug('transaction nesting', [
+        'outer' => $outerLevel,
+        'inner' => $innerLevel,
+    ]);
+});
+
+// Output: level phản ánh nesting trên connection hiện tại; inner closure không tạo distributed transaction mới.
+```
+
+**Bản chất.** `transactionLevel()` trả về độ sâu transaction mà connection hiện tại đang quản lý. Laravel có thể dùng savepoint hoặc transaction depth tùy driver/cấu hình; con số này không phải số connection, không phải commit sequence và không cho biết outermost transaction sẽ commit.
+
+**Khi dùng.** Dùng để debug ownership, guard code chỉ được gọi ở outer boundary hoặc xác định vì sao `afterCommit()` chưa chạy. Không dùng level như business authorization hoặc như cách tự quyết định gọi `commit()` trong service lồng nhau.
+
+> [!NOTE]
+> Khi kiểm tra, assert level trước/sau nested closure và inject exception ở inner layer. Phải xác định rõ exception có rollback toàn outer transaction hay chỉ rollback savepoint trên driver mục tiêu; đừng suy luận từ SQLite sang production database.
 
 #### `lockForUpdate()`
 
 ```php
-$order = Order::query()
-    ->where('tenant_id', $tenantId)
-    ->whereKey($orderId)
-    ->lockForUpdate()
-    ->firstOrFail();
+$order = DB::transaction(function () use ($tenantId, $orderId): Order {
+    return Order::query()
+        ->where('tenant_id', $tenantId)
+        ->whereKey($orderId)
+        ->lockForUpdate()
+        ->firstOrFail();
+});
 
 // Output: row phù hợp bị khóa cho tới commit/rollback, với điều kiện query đang ở transaction hỗ trợ lock.
 ```
@@ -161,11 +191,31 @@ $order = Order::query()
 **Khi dùng.** Dùng cho state transition/counter cần serialize cạnh tranh. Giữ predicate hẹp, có index, lock theo thứ tự ổn định và đặt lock timeout; không lock cả dataset để che thiếu invariant.
 
 > [!NOTE]
-> Oracle: chạy hai transaction cạnh tranh cùng row và đo wait/deadlock. Nếu query không dùng index phù hợp, lock scope có thể rộng hơn row business dự kiến.
+> Khi kiểm tra, chạy hai transaction cạnh tranh cùng row và đo wait/deadlock. Nếu query không dùng index phù hợp, lock scope có thể rộng hơn row business dự kiến.
+
+#### `sharedLock()`
+
+```php
+$balance = DB::transaction(function () use ($accountId): int {
+    return Account::query()
+        ->whereKey($accountId)
+        ->sharedLock()
+        ->value('balance_minor');
+});
+
+// Output: read chạy với shared lock trong transaction hiện tại; concurrent write có thể phải chờ tùy driver/isolation.
+```
+
+**Bản chất.** `sharedLock()` yêu cầu database áp dụng read/shared lock cho các row được chọn, khác `lockForUpdate()` ở chỗ mục tiêu chính là bảo vệ lần đọc khỏi thay đổi đồng thời trong transaction. Exact lock compatibility và thời điểm nhả lock phụ thuộc engine/isolation.
+
+**Khi dùng.** Dùng khi cần đọc một snapshot/row không bị writer thay đổi trước khi transaction hoàn tất nhưng chưa muốn tuyên bố service sở hữu quyền update. Nếu code sẽ đọc rồi ghi cùng row, `lockForUpdate()` thường diễn đạt intent rõ hơn.
+
+> [!WARNING]
+> Khi kiểm tra, chạy reader và writer cạnh tranh trên database production-like; xác nhận shared lock có giữ tới commit và không biến thành full-table lock do thiếu index. Không coi `sharedLock()` là authorization, unique constraint hoặc guarantee chống mọi race.
 
 ## Deadlock retry
 
-#### `DB::transaction(..., attempts: N)`
+#### `DB::transaction()` với `attempts`
 
 ```php
 $result = DB::transaction(function () use ($orderId): string {
@@ -186,7 +236,7 @@ $result = DB::transaction(function () use ($orderId): string {
 > Không dispatch job, gửi email, charge provider hoặc gọi webhook bên trong closure retry nếu side effect chưa có idempotency.
 
 > [!WARNING]
-> Oracle: inject deadlock ở attempt đầu và kiểm tra closure chạy lại không tạo duplicate row/side effect. Business exception hoặc validation failure không được bị retry như deadlock.
+> Khi kiểm tra, inject deadlock ở attempt đầu và kiểm tra closure chạy lại không tạo duplicate row/side effect. Business exception hoặc validation failure không được bị retry như deadlock.
 
 ## Read-after-write
 
@@ -231,7 +281,7 @@ DB::transaction(function () use ($order): void {
 **Khi dùng.** Dùng job có thể load model theo ID sau commit. Theo dõi dispatch failure và cân nhắc outbox khi mất job giữa commit và queue broker là unacceptable.
 
 > [!WARNING]
-> Oracle: rollback transaction phải không phát job; commit thành công nhưng queue unavailable phải được monitoring/outbox phát hiện, vì `afterCommit()` không tạo durable queue handoff.
+> Khi kiểm tra, rollback transaction phải không phát job; commit thành công nhưng queue unavailable phải được monitoring/outbox phát hiện, vì `afterCommit()` không tạo durable queue handoff.
 
 #### `Outbox record`
 
@@ -255,7 +305,7 @@ DB::transaction(function () use ($order): void {
 **Khi dùng.** Dùng khi mất event sau commit gây hậu quả lớn. Relay/consumer cần lease, retry, dead-letter, dedupe và reconciliation; cleanup outbox phải dựa trên retention/evidence, không xóa ngay sau một lần publish.
 
 > [!IMPORTANT]
-> Oracle: cố ý làm broker publish fail sau DB commit; relay phải retry cùng `dedupe_key`, còn consumer chạy lại không được tạo thêm business side effect.
+> Khi kiểm tra, cố ý làm broker publish fail sau DB commit; relay phải retry cùng `dedupe_key`, còn consumer chạy lại không được tạo thêm business side effect.
 
 ## Ví dụ trọng tâm
 
@@ -294,7 +344,9 @@ $visible = Order::query()
 | --- | --- | --- |
 | `DB::transaction()` | Atomic trên một connection | External side effect/nhiều DB |
 | Manual begin/commit/rollback | Control phase/savepoint | Dễ sót rollback/commit |
+| `transactionLevel()` | Debug/guard transaction ownership | Không dự đoán được commit của outer scope |
 | `lockForUpdate()` | Serialize cạnh tranh trên row | Không thay invariant/index |
+| `sharedLock()` | Bảo vệ lần đọc trong transaction | Lock compatibility phụ thuộc driver/isolation |
 | `attempts` | Retry deadlock phù hợp | Không retry side effect an toàn |
 | `useWritePdo()` | Read writer sau mutation | Không sửa replica lag toàn hệ thống |
 | `afterCommit()` | Dispatch sau commit | Không exactly-once queue |

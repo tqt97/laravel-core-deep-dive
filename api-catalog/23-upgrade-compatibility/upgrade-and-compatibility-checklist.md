@@ -61,7 +61,7 @@ composer check-platform-reqs
 **Khi dùng.** Chạy trên image/runtime gần production và trong release gate. Không chỉ chạy trên máy developer; CLI PHP và FPM/worker PHP có thể khác extension/config.
 
 > [!WARNING]
-> Oracle: chạy command trong chính image/role sẽ serve traffic; pass trên CLI developer không đủ nếu FPM/worker dùng PHP binary hoặc extension set khác.
+> Khi kiểm tra, chạy command trong chính image/role sẽ serve traffic; pass trên CLI developer không đủ nếu FPM/worker dùng PHP binary hoặc extension set khác.
 
 #### `composer validate --strict`
 
@@ -78,7 +78,7 @@ composer validate --strict
 > Dependency solver pass chỉ chứng minh constraint có thể resolve; không chứng minh behavior backward-compatible.
 
 > [!NOTE]
-> Oracle: lock hash/package diff phải được lưu trong release evidence; sau đó cần chạy test trên runtime target vì metadata hợp lệ không chứng minh extension/provider/schema contract.
+> Khi kiểm tra, lock hash/package diff phải được lưu trong release evidence; sau đó cần chạy test trên runtime target vì metadata hợp lệ không chứng minh extension/provider/schema contract.
 
 ## Schema và release artifact
 
@@ -94,7 +94,7 @@ php artisan migrate --pretend --database=mysql
 **Khi dùng.** Review SQL/DDL, index size, nullable/default/backfill strategy và connection trước rollout. Với bảng lớn, benchmark/online migration trên staging có cardinality tương đương production.
 
 > [!WARNING]
-> Oracle: pretend phải đúng connection/driver và migration path, nhưng không được dùng để khẳng định lock duration hoặc online DDL behavior; staging phải đo với cardinality gần production.
+> Khi kiểm tra, pretend phải đúng connection/driver và migration path, nhưng không được dùng để khẳng định lock duration hoặc online DDL behavior; staging phải đo với cardinality gần production.
 
 #### `Schema::table()` expand migration
 
@@ -111,7 +111,7 @@ Schema::table('orders', function (Blueprint $table): void {
 **Khi dùng.** Dùng cho expand → deploy readers → backfill → dual-write/verify → switch reads → enforce → contract. Kiểm tra DDL lock, default rewrite, index build và rollback trước khi chạy production.
 
 > [!IMPORTANT]
-> Oracle: old release phải tiếp tục đọc/ghi được sau migration additive; nếu column mới là NOT NULL/đổi type khiến old code fail, đó không còn là expand migration an toàn.
+> Khi kiểm tra, old release phải tiếp tục đọc/ghi được sau migration additive; nếu column mới là NOT NULL/đổi type khiến old code fail, đó không còn là expand migration an toàn.
 
 #### `config:cache`
 
@@ -125,7 +125,7 @@ php artisan config:cache
 **Khi dùng.** Build sau khi secret/config đã sẵn sàng, verify key/version đã redact, sau đó restart/reload PHP-FPM, worker, Horizon, Octane và scheduler theo lifecycle tương ứng.
 
 > [!WARNING]
-> Oracle: thay environment sau khi build không được làm artifact đổi. Release gate phải đọc version/presence đã redact từ đúng artifact và xác nhận process mới đã nạp nó.
+> Khi kiểm tra, thay environment sau khi build không được làm artifact đổi. Release gate phải đọc version/presence đã redact từ đúng artifact và xác nhận process mới đã nạp nó.
 
 #### `route:cache`
 
@@ -139,7 +139,7 @@ php artisan route:cache
 **Khi dùng.** Chạy trong release build, kiểm tra route list/smoke endpoint sau cache và invalidate artifact đúng cách khi deploy. Không coi cache build pass là bằng chứng middleware/auth/URL behavior đúng.
 
 > [!NOTE]
-> Oracle: route list trước/sau cache phải giữ name, URI, middleware và binding semantics; smoke test phải kiểm tra cả anonymous, authorized và forbidden branch.
+> Khi kiểm tra, route list trước/sau cache phải giữ name, URI, middleware và binding semantics; smoke test phải kiểm tra cả anonymous, authorized và forbidden branch.
 
 ## Worker và rollout
 
@@ -155,7 +155,7 @@ php artisan queue:restart
 **Khi dùng.** Sau config/code change cần restart worker theo rollout policy. Giữ old job class/field có thể deserialize trong overlap window; kiểm tra timeout, retry_after/visibility timeout và supervisor replacement.
 
 > [!WARNING]
-> Oracle: sau restart signal, job đang chạy hoàn tất hoặc retry theo policy; worker mới phải có release/config version mới, còn payload cũ vẫn deserialize/handle được trong overlap window.
+> Khi kiểm tra, sau restart signal, job đang chạy hoàn tất hoặc retry theo policy; worker mới phải có release/config version mới, còn payload cũ vẫn deserialize/handle được trong overlap window.
 
 #### `Backward-compatible queued job`
 
@@ -182,7 +182,7 @@ final class RebuildInvoice implements ShouldQueue
 **Khi dùng.** Dùng scalar IDs, optional fields với default, tolerant reader và versioned payload khi cần. Tránh serialize raw model/closure; giữ compatibility code cho tới khi queue drain và retry/dead-letter đã được xử lý.
 
 > [!IMPORTANT]
-> Oracle: deserialize payload được tạo bởi release cũ, chạy bằng worker mới và ngược lại trong staging; test retry/dead-letter vì chỉ happy path không chứng minh compatibility.
+> Khi kiểm tra, deserialize payload được tạo bởi release cũ, chạy bằng worker mới và ngược lại trong staging; test retry/dead-letter vì chỉ happy path không chứng minh compatibility.
 
 #### `Expand/contract application flow`
 
@@ -202,7 +202,7 @@ $order->forceFill([
 **Khi dùng.** Dùng khi old/new app, worker hoặc replica có thể coexist. Ghi rõ owner của backfill, mismatch metric, cutover flag, rollback behavior và điều kiện cleanup legacy column.
 
 > [!WARNING]
-> Oracle: mismatch giữa old/new representation phải được đo trước cutover; rollback code phải còn đọc được schema/data đã expand, còn contract chỉ chạy sau khi old process/payload đã hết.
+> Khi kiểm tra, mismatch giữa old/new representation phải được đo trước cutover; rollback code phải còn đọc được schema/data đã expand, còn contract chỉ chạy sau khi old process/payload đã hết.
 
 ## Ví dụ trọng tâm
 
@@ -217,7 +217,7 @@ $order->forceFill([
 # Output: mỗi bước có evidence, owner và kill/rollback threshold; không một lệnh đơn lẻ nào đại diện toàn bộ upgrade.
 ```
 
-**Kết quả mong đợi:** mỗi bước có evidence và kill/rollback threshold; không dùng một lệnh `composer update` hoặc `queue:restart` để đại diện cho toàn bộ upgrade.
+**Tiêu chí kiểm chứng:** mỗi bước có evidence và kill/rollback threshold; không dùng một lệnh `composer update` hoặc `queue:restart` để đại diện cho toàn bộ upgrade.
 
 ## So sánh API gần nghĩa
 

@@ -75,7 +75,7 @@ DB::listen(function (QueryExecuted $query): void {
 **Không nên dùng.** Không log raw bindings production mặc định và không coi `time` của một query là total request latency.
 
 > [!WARNING]
-> Oracle: cùng một request phải nối được query event với route/trace ID nhưng không làm lộ binding nhạy cảm; đo query count và listener overhead trước/sau khi bật instrumentation.
+> Khi kiểm tra, cùng một request phải nối được query event với route/trace ID nhưng không làm lộ binding nhạy cảm; đo query count và listener overhead trước/sau khi bật instrumentation.
 
 #### `DB::whenQueryingForLongerThan()`
 
@@ -101,7 +101,7 @@ DB::whenQueryingForLongerThan(
 > Cumulative DB time không bằng wall-clock latency nếu query chạy song song hoặc request còn chờ network/queue/render.
 
 > [!NOTE]
-> Oracle: request có nhiều query nhỏ vượt cumulative budget phải trigger callback dù không query đơn lẻ nào vượt threshold; callback không được bị hiểu là root-cause query duy nhất.
+> Khi kiểm tra, request có nhiều query nhỏ vượt cumulative budget phải trigger callback dù không query đơn lẻ nào vượt threshold; callback không được bị hiểu là root-cause query duy nhất.
 
 ## Micro benchmark
 
@@ -121,7 +121,7 @@ DB::whenQueryingForLongerThan(
 **Khi dùng.** Dùng để so sánh hai implementation trên cùng fixture, warm-up và process assumptions. Ghi driver, dataset, cache state và query count; xác nhận lại bằng load test/production telemetry trước khi kết luận.
 
 > [!WARNING]
-> Oracle: benchmark phải chạy cùng số iteration, fixture, cache state và connection; không dùng một callback mutation hoặc một process warm duy nhất để suy ra p95 production.
+> Khi kiểm tra, benchmark phải chạy cùng số iteration, fixture, cache state và connection; không dùng một callback mutation hoặc một process warm duy nhất để suy ra p95 production.
 
 #### `Benchmark::dd()`
 
@@ -139,7 +139,7 @@ Benchmark::dd([
 **Khi dùng.** Dùng khi cần trả lời nhanh một comparison trong dev. Không để trong request production, không benchmark callback có mutation, và không suy ra p95 từ một lần `dd()`.
 
 > [!IMPORTANT]
-> Oracle: command/request chứa `dd()` phải dừng đúng tại diagnostic point và không commit business side effect phía sau; CI/production path không được chứa call này.
+> Khi kiểm tra, command/request chứa `dd()` phải dừng đúng tại diagnostic point và không commit business side effect phía sau; CI/production path không được chứa call này.
 
 ## Queue và worker capacity
 
@@ -155,7 +155,7 @@ php artisan queue:monitor redis:critical,redis:default --max=100
 **Khi dùng.** Kết hợp queue depth với oldest job age, arrival rate, service rate, worker count, timeout/retry và broker visibility. Ngưỡng phải khác theo queue priority; một queue high có thể làm queue default đói dù tổng depth thấp.
 
 > [!WARNING]
-> Oracle: queue depth dưới threshold nhưng oldest job age hoặc wait time vẫn tăng phải được xem là saturation; depth một thời điểm không được dùng làm bằng chứng queue khỏe.
+> Khi kiểm tra, queue depth dưới threshold nhưng oldest job age hoặc wait time vẫn tăng phải được xem là saturation; depth một thời điểm không được dùng làm bằng chứng queue khỏe.
 
 #### `horizon:snapshot`
 
@@ -169,7 +169,7 @@ php artisan horizon:snapshot
 **Khi dùng.** Chạy theo lịch ổn định, theo dõi throughput, runtime, wait time, failed jobs và worker balance. Đối chiếu với Redis latency, DB time và downstream latency trước khi tăng worker mù.
 
 > [!NOTE]
-> Oracle: snapshot chỉ có giá trị xu hướng khi interval, retention và worker labels ổn định; một snapshot đơn lẻ không chứng minh capacity hoặc nguyên nhân queue backlog.
+> Khi kiểm tra, snapshot chỉ có giá trị xu hướng khi interval, retention và worker labels ổn định; một snapshot đơn lẻ không chứng minh capacity hoặc nguyên nhân queue backlog.
 
 ## Đọc evidence và ra quyết định
 
@@ -187,7 +187,7 @@ GROUP BY tenant_id, status;
 `EXPLAIN` giúp kiểm tra index selection, rows examined, join order và temporary/filesort. Estimate không thay actual execution; hãy xem lock wait, buffer/cache, data distribution và plan drift trên dữ liệu gần production.
 
 > [!IMPORTANT]
-> Oracle: lưu query shape, bind distribution, plan và rows examined cùng timestamp. Plan “đẹp” trên fixture nhỏ không đủ nếu cardinality production làm đổi access path hoặc tạo filesort/temporary.
+> Khi kiểm tra, lưu query shape, bind distribution, plan và rows examined cùng timestamp. Plan “đẹp” trên fixture nhỏ không đủ nếu cardinality production làm đổi access path hoặc tạo filesort/temporary.
 
 **Bản chất.** `EXPLAIN` mô tả kế hoạch optimizer dự kiến, không phải bằng chứng query đã chạy với latency/lock/memory thực tế.
 

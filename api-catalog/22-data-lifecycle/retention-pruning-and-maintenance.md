@@ -74,7 +74,7 @@ final class AuditLog extends Model implements Prunable
 **Không nên dùng.** Không đặt `$model->delete()`, gọi provider hoặc xóa object storage trong `prunable()`. Query này có thể được chạy ở dry-run và trong process pruning khác nhau.
 
 > [!WARNING]
-> Oracle: record đúng cutoff nhưng có legal hold/retention class khác phải không xuất hiện trong candidate; pretend và execution phải dùng cùng predicate policy.
+> Khi kiểm tra, record đúng cutoff nhưng có legal hold/retention class khác phải không xuất hiện trong candidate; pretend và execution phải dùng cùng predicate policy.
 
 #### `model:prune`
 
@@ -172,7 +172,7 @@ AuditLog::query()
 **Khi dùng.** Chọn khóa unique/indexed, batch size theo lock/memory/replica load và lưu checkpoint/range. Nếu query có custom order/alias, truyền column/alias đúng để không làm lệch điều kiện chunk.
 
 > [!NOTE]
-> Oracle: chạy đồng thời insert/delete quanh checkpoint; mỗi ID phải được xử lý theo semantics đã công bố và không tạo vòng lặp vô hạn khi callback thay đổi predicate.
+> Khi kiểm tra, chạy đồng thời insert/delete quanh checkpoint; mỗi ID phải được xử lý theo semantics đã công bố và không tạo vòng lặp vô hạn khi callback thay đổi predicate.
 
 #### `eachById()`
 
@@ -248,7 +248,7 @@ Schedule::command('model:prune --model="App\\Models\\AuditLog"')
 **Khi dùng.** Kết hợp distributed lock với checkpoint/claim và lock TTL phù hợp. Kiểm tra nhiều node, process crash, clock skew và scheduler delay.
 
 > [!NOTE]
-> Oracle: hai node không được cùng claim một batch; lock hết hạn phải không làm batch mới xóa lại record đang xử lý hoặc bỏ qua record chưa hoàn tất.
+> Khi kiểm tra, hai node không được cùng claim một batch; lock hết hạn phải không làm batch mới xóa lại record đang xử lý hoặc bỏ qua record chưa hoàn tất.
 
 ## Ví dụ trọng tâm
 

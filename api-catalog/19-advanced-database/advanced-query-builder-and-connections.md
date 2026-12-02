@@ -25,8 +25,10 @@
 | `DB::table()` | Tạo Query Builder trả row/data thô | Không có model events, cast hoặc Policy tự động |
 | `selectRaw()` | Thêm expression có bindings vào SELECT | Identifier không bind được; phải allowlist |
 | `whereExists()` | Lọc theo sự tồn tại của correlated subquery | Correlation/index/query plan phải được đo |
+| `whereColumn()` | So sánh column với column trong cùng query/subquery | Tên column là SQL identifier, không bind từ input tùy ý |
 | `DB::select()` | Chạy raw SELECT với bindings | Driver SQL, result shape và injection responsibility |
 | `DB::statement()` | Chạy statement không lấy result set | Không dùng cho user-controlled SQL/identifier |
+| `DB::listen()` | Quan sát query event trong process | Bindings có thể chứa PII; listener không phải audit log |
 | `DB::connection()` | Resolve connection cụ thể | Transaction/read-write role không tự lan sang connection khác |
 | `Model::on()` | Query model trên connection chỉ định | Hydrated model persistence có thể quay về connection đó |
 | `useWritePdo()` | Ép một read đi writer | Không đồng bộ replica và không thay transaction |
@@ -62,7 +64,7 @@ $summary = DB::table('orders')
 **Khi dùng.** Dùng cho aggregate/projection/bulk query khi model behavior không cần thiết. Tenant/visibility scope phải được viết rõ trong query; column list và sort nên là allowlist server-side.
 
 > [!WARNING]
-> Oracle: kết quả phải là row/projection, không phải `Order` instance; nếu query builder âm thầm lộ field tenant khác hoặc bỏ qua scope domain thì đây là lỗi correctness, không chỉ là lỗi hiệu năng.
+> Khi kiểm tra, kết quả phải là row/projection, không phải `Order` instance; nếu query builder âm thầm lộ field tenant khác hoặc bỏ qua scope domain thì đây là lỗi correctness, không chỉ là lỗi hiệu năng.
 
 #### `selectRaw()`
 
@@ -85,7 +87,7 @@ $rows = DB::table('orders')
 > Không ghép trực tiếp `$request->input('sort')` vào `selectRaw()`; bind values không bảo vệ identifier không được allowlist.
 
 > [!NOTE]
-> Oracle: thay đổi value binding không được thay đổi SQL structure; thay đổi sort/column chỉ được map tới expression nằm trong allowlist và phải giữ alias/type ổn định.
+> Khi kiểm tra, thay đổi value binding không được thay đổi SQL structure; thay đổi sort/column chỉ được map tới expression nằm trong allowlist và phải giữ alias/type ổn định.
 
 #### `whereExists()`
 
@@ -108,7 +110,25 @@ $customers = DB::table('customers')
 **Khi dùng.** Dùng khi predicate tồn tại là invariant; index `orders(customer_id, tenant_id, status)` và query plan quyết định hiệu năng. Nếu cần aggregate/count, `join` hoặc `withCount` có thể diễn đạt rõ hơn.
 
 > [!IMPORTANT]
-> Oracle: customer có order paid ở tenant khác không được match. Kiểm tra `EXPLAIN` phải cho thấy correlation và tenant predicate dùng index phù hợp trên dữ liệu gần production.
+> Khi kiểm tra, customer có order paid ở tenant khác không được match. Kiểm tra `EXPLAIN` phải cho thấy correlation và tenant predicate dùng index phù hợp trên dữ liệu gần production.
+
+#### `whereColumn()`
+
+```php
+$overdue = DB::table('invoices')
+    ->whereColumn('invoices.due_at', '<', 'invoices.paid_at')
+    ->whereNull('invoices.voided_at')
+    ->get();
+
+// Output: chỉ lấy invoice có paid_at sau due_at; hai vế được coi là column reference, không phải literal value.
+```
+
+**Bản chất.** `whereColumn()` tạo predicate so sánh giữa các cột, hoặc giữa cột và cột với operator được chỉ định. Nó khác `where()`: `where('paid_at', '>', 'due_at')` sẽ bind `due_at` như một chuỗi giá trị thay vì tham chiếu column.
+
+**Khi dùng.** Dùng cho invariant giữa các cột, correlated subquery và điều kiện cần giữ nguyên semantics SQL. Tên bảng/cột/operator phải đến từ mapping tin cậy; không nối trực tiếp input request vào arguments.
+
+> [!WARNING]
+> Khi kiểm tra, cần test cả trường hợp `NULL` vì SQL three-valued logic có thể loại row thay vì trả `false`. Nếu column cần dynamic, map key người dùng chọn sang identifier cố định rồi mới gọi API; binding không bảo vệ identifier.
 
 ## Raw SQL và bindings
 
@@ -133,19 +153,39 @@ $rows = DB::select(
 #### `DB::statement()`
 
 ```php
-DB::statement(
-    'SET LOCAL statement_timeout = ?',
-    ['2s'],
-);
-// Output: statement được gửi tới connection; API không trả result set để ứng dụng hydrate.
+// PostgreSQL-specific example.
+DB::transaction(function () use ($invoiceId): void {
+    DB::statement('SET LOCAL statement_timeout = 2000');
+    Invoice::query()->whereKey($invoiceId)->update(['status' => 'processing']);
+});
+// Output: PostgreSQL session timeout của transaction hiện tại được đặt là 2 giây; API không trả result set.
 ```
 
-**Bản chất.** `statement()` thực thi SQL không nhằm lấy row result. Behavior của session setting, DDL, lock và transaction phụ thuộc driver.
+**Bản chất.** `statement()` thực thi SQL không nhằm lấy row result. Ở ví dụ này, `SET LOCAL` chỉ có hiệu lực trong transaction PostgreSQL hiện tại; behavior của session setting, DDL, lock và transaction phụ thuộc driver.
 
 **Khi dùng.** Dùng cho statement cần side effect SQL có chủ đích, ghi chú rõ transaction/session scope và rollback behavior. Không nhận SQL/identifier từ client; không coi `true` là business success nếu chưa kiểm tra state sau đó.
 
 > [!IMPORTANT]
-> Oracle: `DB::statement()` thành công chỉ chứng minh driver chấp nhận statement. Với DDL/session setting/lock, phải kiểm tra state hoặc metadata sau đó và xác nhận statement chạy đúng connection.
+> Khi kiểm tra, `DB::statement()` thành công chỉ chứng minh driver chấp nhận statement. Với DDL/session setting/lock, phải kiểm tra state hoặc metadata sau đó và xác nhận statement chạy đúng connection.
+
+#### `DB::listen()`
+
+```php
+DB::listen(function (QueryExecuted $query): void {
+    if ($query->time >= 200) {
+        QueryTelemetry::record($query->connectionName, $query->time, $query->toRawSql());
+    }
+});
+
+// Output: query chậm hơn 200 ms được ghi vào telemetry của process; listener không thay đổi query result.
+```
+
+**Bản chất.** `DB::listen()` đăng ký callback nhận `QueryExecuted` cho các query chạy trên connection đã đăng ký listener. Đây là instrumentation trong process, không phải lịch sử truy vấn durable và không tự đo lock wait ngoài thời gian quan sát được từ ứng dụng.
+
+**Khi dùng.** Dùng ở môi trường quan sát có kiểm soát để phát hiện query chậm, sai connection hoặc N+1. Ngưỡng, sampling và redaction phải được cấu hình; không đặt listener nặng trong production request nếu chưa tính CPU, I/O và volume log.
+
+> [!WARNING]
+> `toRawSql()` có thể đưa dữ liệu nhạy cảm vào telemetry. Khi kiểm tra, dùng fixture có secret/PII và xác nhận redaction trước khi gửi log; không coi listener là audit trail hoặc bằng chứng query đã commit.
 
 ## Connection ownership
 
@@ -166,7 +206,7 @@ $rows = $reporting->table('orders')
 **Khi dùng.** Dùng cho reporting hoặc bounded data store đã định nghĩa consistency. Nếu cùng một use case đọc/ghi nhiều connection, mô hình hóa outbox/saga/reconciliation thay vì giả định một `DB::transaction()` bao phủ tất cả.
 
 > [!WARNING]
-> Oracle: instrument connection name trong query log. Nếu write/lock chạy trên `reporting` ngoài dự kiến, transaction và isolation guarantee của use case đã bị phá vỡ.
+> Khi kiểm tra, instrument connection name trong query log. Nếu write/lock chạy trên `reporting` ngoài dự kiến, transaction và isolation guarantee của use case đã bị phá vỡ.
 
 #### `Model::on()`
 
@@ -203,7 +243,7 @@ $fresh = Order::query()
 **Khi dùng.** Dùng cho read-after-write ngắn hạn như redirect detail hoặc idempotency response. Nếu consistency không strict, sticky connection/UX pending state có thể giảm tải writer tốt hơn việc ép mọi query về writer.
 
 > [!NOTE]
-> Oracle: query có `useWritePdo()` phải được route tới writer; nó không được làm thay đổi transaction isolation hoặc được ghi nhận như bằng chứng replica đã catch up.
+> Khi kiểm tra, query có `useWritePdo()` phải được route tới writer; nó không được làm thay đổi transaction isolation hoặc được ghi nhận như bằng chứng replica đã catch up.
 
 ## Ví dụ trọng tâm
 
@@ -234,11 +274,13 @@ $rows = DB::connection('reporting')
 | --- | --- | --- |
 | Eloquent Builder | Cần model/cast/scope/relation | Có lifecycle nhưng không tự authorize |
 | `DB::table()` | Row/projection/aggregate | Không có model event/cast |
+| `whereColumn()` | So sánh column-to-column | Không phải binding cho identifier động |
 | `DB::select()` | SQL driver-specific | Tự chịu trách nhiệm portability/result shape |
 | `selectRaw()` | Expression trong fluent query | Identifier phải allowlist, values phải bind |
 | `DB::connection()` | Chọn data store/role | Transaction không tự lan sang connection khác |
 | `Model::on()` | Eloquent trên connection cụ thể | Persistence tiếp theo cần giữ ownership |
 | `useWritePdo()` | Read-after-write critical | Không sửa replica lag toàn hệ thống |
+| `DB::listen()` | Query telemetry trong process | Không phải audit log và có rủi ro lộ PII |
 
 ## Lưu ý khi sử dụng
 

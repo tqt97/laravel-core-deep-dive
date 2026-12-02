@@ -28,8 +28,10 @@
 | `app()->configurationIsCached()` | Kiểm tra process đang dùng config cache | Không chứng minh artifact chứa đúng secret/version |
 | `config:cache` | Build config cache artifact | Cần chạy sau khi inject env/secret và trước boot process |
 | `config:clear` | Xóa cache artifact | Có thể tạo behavior khác giữa process/release nếu chạy giữa deploy |
+| `config:show` | Hiển thị resolved config subtree | Có thể in secret plaintext vào terminal/CI log |
 | `Crypt::encryptString()` | Mã hóa value bằng `APP_KEY` | Key rotation cần migration/decrypt strategy |
-| Worker/Octane restart | Nạp config/secret mới vào process | Không tự kiểm tra old worker còn xử lý request hay job |
+| `php artisan queue:restart` | Báo worker queue thoát sau job hiện tại | Cần supervisor/Horizon khởi động worker mới |
+| `php artisan octane:reload` | Reload worker Octane để nạp code/config mới | Không thay thế rollout hoặc kiểm tra old process |
 
 ## Mô hình configuration lifecycle
 
@@ -76,7 +78,7 @@ Mỗi deployment cần trả lời:
 > Không log giá trị `env()` hoặc đưa secret vào exception message, telemetry tag, config dump hay frontend response.
 
 > [!WARNING]
-> Oracle: chạy cùng code trước và sau `config:cache`; service chỉ đọc `config()` phải giữ behavior ổn định, còn `env()` ngoài config bootstrap phải được xem là lỗi kiến trúc.
+> Khi kiểm tra, chạy cùng code trước và sau `config:cache`; service chỉ đọc `config()` phải giữ behavior ổn định, còn `env()` ngoài config bootstrap phải được xem là lỗi kiến trúc.
 
 #### `config()` đọc
 
@@ -92,7 +94,7 @@ $baseUrl = (string) config('services.payments.base_url');
 **Khi dùng.** Dùng key namespaced, type cast/validate ở config boundary và fail fast khi value bắt buộc thiếu. Config object nên được inject vào service nếu cần testability hoặc snapshot rõ hơn.
 
 > [!NOTE]
-> Oracle: cùng một process/release phải trả đúng type và version config đã deploy; missing required key phải fail tại startup/health gate, không đợi tới request charge đầu tiên.
+> Khi kiểm tra, cùng một process/release phải trả đúng type và version config đã deploy; missing required key phải fail tại startup/health gate, không đợi tới request charge đầu tiên.
 
 #### `config([...])` ghi runtime
 
@@ -111,7 +113,7 @@ $timeout = config('services.payments.timeout');
 > Runtime config mutation trong long-lived process có thể rò state sang request/job sau nếu không reset; tránh ghi config theo input user.
 
 > [!IMPORTANT]
-> Oracle: ghi config trong một test/request không được làm worker hoặc process kế tiếp nhận value đó. Nếu request A đổi timeout và request B thấy giá trị mới ngoài chủ đích, process đã có shared mutable state nguy hiểm.
+> Khi kiểm tra, ghi config trong một test/request không được làm worker hoặc process kế tiếp nhận value đó. Nếu request A đổi timeout và request B thấy giá trị mới ngoài chủ đích, process đã có shared mutable state nguy hiểm.
 
 ## Cache artifact và process lifecycle
 
@@ -131,7 +133,7 @@ $state = [
 **Khi dùng.** Dùng trong diagnostics nội bộ đã authorize hoặc deploy verification. Chỉ expose boolean/version đã redact; không trả config repository hay secret ra endpoint public.
 
 > [!NOTE]
-> Đây chỉ là cache-state signal. Oracle deploy phải kiểm tra thêm artifact/release version và presence đã redact; `true` không chứng minh secret hợp lệ hoặc process đã restart đúng.
+> Đây chỉ là cache-state signal. tiêu chí kiểm chứng deploy phải kiểm tra thêm artifact/release version và presence đã redact; `true` không chứng minh secret hợp lệ hoặc process đã restart đúng.
 
 #### `php artisan config:cache`
 
@@ -145,7 +147,7 @@ php artisan config:cache
 **Khi dùng.** Chạy trong build/release step sau khi environment/secret đã được cung cấp theo policy. Kiểm tra config không chứa closure và không tạo artifact plaintext ở nơi không kiểm soát.
 
 > [!IMPORTANT]
-> Oracle: build cache trước khi inject secret sẽ tạo artifact rỗng/cũ dù command thành công. Release gate phải đọc một version/presence đã redact từ đúng artifact trước khi restart process.
+> Khi kiểm tra, build cache trước khi inject secret sẽ tạo artifact rỗng/cũ dù command thành công. Release gate phải đọc một version/presence đã redact từ đúng artifact trước khi restart process.
 
 #### `php artisan config:clear`
 
@@ -161,19 +163,50 @@ php artisan config:clear
 > [!WARNING]
 > `config:clear` không làm process đang chạy quên config cũ. Nếu instance mới boot uncached trong khi instance cũ dùng artifact cũ, behavior có thể lệch giữa request và rollback khó đoán.
 
-#### `Worker/Octane restart`
+#### `php artisan config:show`
+
+```bash
+php artisan config:show services.payments
+# Output: in ra subtree config đã resolve; giá trị nhạy cảm có thể xuất hiện nguyên văn.
+```
+
+**Bản chất.** `config:show` đọc configuration repository của application bootstrap và hiển thị một subtree hoặc key đã resolve. Nó là công cụ chẩn đoán, không phải API để service runtime đọc config và không tự redaction secret.
+
+**Khi dùng.** Dùng ở terminal được kiểm soát để đối chiếu key, type và release config khi deploy. Chỉ chọn subtree không nhạy cảm hoặc redirect output vào nơi có retention phù hợp; với secret, kiểm tra presence/version đã redact thay vì in value.
+
+> [!WARNING]
+> Khi kiểm tra, chạy trên CI/log collector có thể làm API key, password hoặc private key lọt vào log. Không đưa `config:show` vào health endpoint hoặc pipeline mặc định; test cả trường hợp command failure không echo thêm secret vào exception.
+
+#### `php artisan queue:restart`
 
 ```bash
 php artisan queue:restart
-# Output: worker nhận tín hiệu thoát sau job hiện tại; worker mới cần được supervisor khởi động lại với config mới.
+# Output: worker queue nhận tín hiệu thoát sau job hiện tại; supervisor/Horizon phải tạo worker mới.
 ```
 
-**Bản chất.** Long-lived worker/Octane giữ config và dependency đã resolve trong memory. Restart là bước nạp artifact/secret mới, không phải migration hay verification tự động.
+**Bản chất.** `queue:restart` ghi restart signal vào cache để queue worker thoát thanh lịch sau job hiện tại. Command không tự tạo process mới và không tác động tới PHP-FPM, scheduler hoặc Octane.
 
-**Khi dùng.** Sau config/secret change, rollout restart theo supervisor/Horizon/Octane policy, quan sát old/new worker coexistence và drain job an toàn. PHP-FPM, scheduler và sidecar có lifecycle riêng; không giả định một command làm mới tất cả.
+**Khi dùng.** Dùng sau config/secret change khi worker phải xử lý xong job hiện tại rồi nạp lại dependency. Supervisor/Horizon phải được cấu hình để khởi động worker mới; nếu worker mất trước khi nhận signal, retry/visibility timeout của queue mới là cơ chế recovery.
 
 > [!WARNING]
-> Oracle: sau rotation, không còn worker xử lý job bằng secret cũ ngoài overlap window. Kiểm tra process start time/config version đã redact, không chỉ kiểm tra command restart trả exit code 0.
+> Khi kiểm tra, xác nhận worker cũ đã thoát và worker mới có config version đã redact. Exit code 0 của command chỉ chứng minh restart signal được ghi, không chứng minh mọi worker đã reload.
+
+> [!IMPORTANT]
+> Restart signal phải được đọc từ cache store dùng chung mà tất cả worker nhìn thấy. Test nhiều instance với shared cache và kiểm tra worker không nhận signal không bị giữ secret cũ vô thời hạn.
+
+#### `php artisan octane:reload`
+
+```bash
+php artisan octane:reload
+# Output: Octane yêu cầu worker reload; process manager/Octane runtime phải hoàn tất việc thay worker để nạp config mới.
+```
+
+**Bản chất.** `octane:reload` điều khiển lifecycle worker của Octane, nơi application state và config có thể sống qua nhiều request. Nó khác `queue:restart`: một command tác động HTTP worker, command kia tác động queue worker.
+
+**Khi dùng.** Dùng khi Octane đã được cài và runtime hỗ trợ command này, trong rollout code/config/secret. Sau reload vẫn cần kiểm tra old worker đã drain, request đang chạy không bị cắt sai và supervisor/container health gate đã nhận process mới.
+
+> [!IMPORTANT]
+> Khi kiểm tra, gửi request có config version đã redact trước và sau reload, đồng thời quan sát process start time. Không coi `octane:reload` là proof secret đã rotate an toàn nếu còn worker cũ hoặc cache layer giữ response/config cũ.
 
 ## Secret rotation
 
@@ -188,13 +221,13 @@ $plaintext = Crypt::decryptString($ciphertext);
 
 **Bản chất.** `Crypt` cung cấp confidentiality/integrity cho application value bằng `APP_KEY`. Nó không phải password hash và không tự hỗ trợ key rotation cho dữ liệu đã persist.
 
-**Khi dùng.** Dùng cho dữ liệu cần giải mã lại, bảo vệ key bằng secret manager và kiểm soát access. Khi rotate `APP_KEY`, cần giữ decrypt key cũ trong migration window, re-encrypt dần rồi mới revoke key cũ.
+**Khi dùng.** Dùng cho dữ liệu cần giải mã lại, bảo vệ key bằng secret manager và kiểm soát access. Với Laravel hỗ trợ previous encryption keys, khai báo danh sách key cũ phân tách bằng dấu phẩy trong `APP_PREVIOUS_KEYS` trong migration window; giá trị này được nạp ở config bootstrap nên thay đổi nó phải đi cùng rebuild cache/restart process. Chỉ phát hành ciphertext bằng `APP_KEY` hiện tại, re-encrypt dần rồi mới revoke key cũ.
 
 > [!WARNING]
 > Đổi `APP_KEY` mù có thể làm cookie, session hoặc encrypted attributes cũ không giải mã được.
 
 > [!IMPORTANT]
-> Oracle rotation: ciphertext tạo bằng key cũ phải đọc được trong migration window, ciphertext mới chỉ dùng key hiện tại, và dữ liệu đã migrate phải decrypt được sau khi revoke key cũ theo kế hoạch.
+> Tiêu chí kiểm chứng rotation: sau rebuild/restart, ciphertext tạo bằng key cũ đọc được trong migration window qua `APP_PREVIOUS_KEYS`, ciphertext mới chỉ dùng key hiện tại, và dữ liệu đã migrate phải decrypt được sau khi revoke key cũ theo kế hoạch.
 
 #### `Dual-read secret rotation`
 
@@ -205,10 +238,16 @@ $keys = array_values(array_filter([
 ]));
 
 $verifiedWith = collect($keys)->first(
-    fn (string $key): bool => hash_equals(hash_hmac('sha256', $raw, $key), $signature)
+    fn (string $key): bool => is_string($signature)
+        && preg_match('/\A[a-f0-9]{64}\z/', $signature) === 1
+        && hash_equals(hash_hmac('sha256', $raw, $key), $signature)
 );
 
-// Output: consumer chấp nhận current và previous trong overlap window; chỉ phát hành/sign bằng current.
+if ($verifiedWith === null) {
+    throw new UnauthorizedHttpException('Invalid signature.');
+}
+
+// Output: consumer chấp nhận current/previous trong overlap window; signature sai bị từ chối, chỉ phát hành/sign bằng current.
 ```
 
 **Bản chất.** Dual-read cho phép deploy consumer trước khi revoke secret cũ. Current/previous phải có version, expiry và metric để biết khi nào old traffic đã biến mất.
@@ -216,7 +255,10 @@ $verifiedWith = collect($keys)->first(
 **Khi dùng.** Dùng cho webhook/HMAC/provider key nếu provider hỗ trợ overlap. Quy trình là add new → deploy readers → switch writers → observe → revoke old; rollback phải còn verify được dữ liệu trong window.
 
 > [!NOTE]
-> Oracle: metric phải cho biết còn bao nhiêu verification bằng `previous_key`; chỉ revoke khi usage về 0 hoặc nằm trong ngưỡng được phê duyệt, không dựa vào thời gian ước lượng.
+> Khi kiểm tra, metric phải cho biết còn bao nhiêu verification bằng `previous_key`; chỉ revoke khi usage về 0 hoặc nằm trong ngưỡng được phê duyệt, không dựa vào thời gian ước lượng.
+
+> [!WARNING]
+> `APP_PREVIOUS_KEYS` không xác thực HMAC và không làm API token cũ tự hợp lệ. HMAC cần dual-read như sample này; token/provider key cần revoke, scope và overlap policy riêng.
 
 ## Ví dụ trọng tâm
 
@@ -234,6 +276,16 @@ final class PaymentsClient
             throw new RuntimeException('Payments configuration is incomplete.');
         }
 
+        $url = parse_url($baseUrl);
+
+        if (($url['scheme'] ?? null) !== 'https'
+            || ($url['host'] ?? null) !== 'payments.example.com'
+            || isset($url['user'], $url['pass'])
+            || (isset($url['port']) && $url['port'] !== 443)
+        ) {
+            throw new RuntimeException('Payments host is not allowlisted.');
+        }
+
         return $this->http->withToken($apiKey)
             ->timeout((int) config('services.payments.timeout', 3))
             ->post($baseUrl.'/charges', $payload)
@@ -242,7 +294,7 @@ final class PaymentsClient
     }
 }
 
-// Output: service chỉ đọc config boundary; secret không lấy trực tiếp từ env và lỗi cấu hình fail fast.
+// Output: service chỉ đọc config boundary; secret không lấy trực tiếp từ env, host được allowlist và lỗi cấu hình fail fast.
 ```
 
 Deploy flow đi kèm phải build config cache sau secret injection, restart mọi long-lived process, kiểm tra config version đã redact và theo dõi old/new secret usage trước khi revoke key cũ.
@@ -256,7 +308,10 @@ Deploy flow đi kèm phải build config cache sau secret injection, restart m�
 | `config([...])` | Test/process-local override | Không persist và không sync worker |
 | `config:cache` | Build release artifact | Timing secret injection rất quan trọng |
 | `config:clear` | Xóa artifact để rebuild/diagnose | Không refresh process đã boot |
+| `config:show` | Chẩn đoán config đã resolve | Có thể làm lộ secret vào log |
 | `Crypt` | Reversible encryption | Không phải password hash; rotation cần migration |
+| `queue:restart` | Drain queue worker sau config change | Không tự spawn worker mới |
+| `octane:reload` | Reload HTTP worker dài hạn | Không xác nhận old process đã biến mất |
 | Secret manager | Runtime secret delivery/rotation | Cần adapter/cache/restart policy riêng |
 
 ## Lưu ý khi sử dụng
