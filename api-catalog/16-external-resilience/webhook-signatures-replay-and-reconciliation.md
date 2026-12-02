@@ -82,7 +82,7 @@ $expected = hash_hmac(
 **Khi dùng.** Secret lấy từ config/secret manager, không hard-code trong controller. Tách parser header provider-specific khỏi service verify để dễ test rotation và nhiều signature version.
 
 > [!IMPORTANT]
-> Oracle: cùng một `timestamp` và raw body phải tạo đúng cùng MAC; chỉ cần đổi một byte whitespace hoặc dùng nhầm hex/base64 là verify phải fail. Secret rotation phải thử secret cũ trong thời gian chuyển tiếp có giới hạn.
+> Khi kiểm tra, cùng một `timestamp` và raw body phải tạo đúng cùng MAC; chỉ cần đổi một byte whitespace hoặc dùng nhầm hex/base64 là verify phải fail. Secret rotation phải thử secret cũ trong thời gian chuyển tiếp có giới hạn.
 
 #### `hash_equals()`
 
@@ -216,7 +216,7 @@ if ($remote->status !== $receipt->remote_status) {
 **Khi dùng.** Cần giới hạn thời gian, rate limit, correlation ID, audit reason và conflict policy. Chỉ tự động sửa state khi invariant đã rõ; trường hợp payload khác, amount khác hoặc provider không trả event phải chuyển manual review.
 
 > [!IMPORTANT]
-> Reconciliation phải idempotent: chạy cùng một cửa sổ nhiều lần không được tạo thêm refund, fulfillment hoặc ledger entry. Oracle là số side effect mới bằng 0 khi receipt đã ở trạng thái terminal hợp lệ.
+> Reconciliation phải idempotent: chạy cùng một cửa sổ nhiều lần không được tạo thêm refund, fulfillment hoặc ledger entry. Khi kiểm tra, số side effect mới bằng 0 khi receipt đã ở trạng thái terminal hợp lệ.
 
 ## Ví dụ trọng tâm
 

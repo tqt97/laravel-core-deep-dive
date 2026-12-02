@@ -66,7 +66,7 @@ return OrderResource::collection(
 **Khi dùng.** Dùng ở application boundary để lấy actor, nhưng nên truyền actor vào Policy/service thay vì gọi global auth sâu trong domain. Đừng serialize toàn bộ user object; Resource phải allowlist field.
 
 > [!WARNING]
-> Oracle: cùng request nhưng đổi default guard phải đổi principal hoặc trả `null` theo cấu hình; `Auth::user()` không được được dùng làm bằng chứng ownership nếu chưa chạy Policy.
+> Khi kiểm tra, cùng request nhưng đổi default guard phải đổi principal hoặc trả `null` theo cấu hình; `Auth::user()` không được được dùng làm bằng chứng ownership nếu chưa chạy Policy.
 
 #### `Auth::guard()`
 
@@ -98,7 +98,7 @@ Route::middleware('auth:web')->group(function (): void {
 **Khi dùng.** Đặt middleware ở route group để bảo vệ boundary đồng nhất. Với API, xác định rõ response 401/redirect và không để browser middleware behavior bị áp nhầm cho machine client.
 
 > [!NOTE]
-> Oracle: anonymous request phải bị chặn trước controller; authenticated user không có quyền trên resource vẫn phải nhận 403/404 theo contract riêng. Hai case không được gộp thành một assertion.
+> Khi kiểm tra, anonymous request phải bị chặn trước controller; authenticated user không có quyền trên resource vẫn phải nhận 403/404 theo contract riêng. Hai case không được gộp thành một assertion.
 
 #### `Sanctum SPA cookie`
 
@@ -114,7 +114,7 @@ Route::middleware('auth:sanctum')->get('/api/me', function (Request $request) {
 **Khi dùng.** Dùng khi SPA và API thuộc cùng trust boundary. Cấu hình stateful domains, session cookie, CORS và CSRF đồng bộ; không gọi đây là bearer-token architecture chỉ vì route dùng `auth:sanctum`.
 
 > [!WARNING]
-> Oracle: request thiếu CSRF hoặc từ origin ngoài stateful allowlist phải bị từ chối; logout/session rotation phải làm credential cookie cũ không còn authenticate được.
+> Khi kiểm tra, request thiếu CSRF hoặc từ origin ngoài stateful allowlist phải bị từ chối; logout/session rotation phải làm credential cookie cũ không còn authenticate được.
 
 #### `Sanctum token`
 
@@ -130,7 +130,7 @@ $token = $user->createToken('mobile', ['orders:read'])
 **Khi dùng.** Cấp token tối thiểu, có tên/audit/revoke/expiry policy và lưu an toàn ở client. Không nhúng token vào URL, log hoặc frontend bundle.
 
 > [!IMPORTANT]
-> Oracle: token bị revoke phải fail ở middleware trước controller; token có `orders:read` nhưng truy cập order khác tenant vẫn phải bị Policy từ chối.
+> Khi kiểm tra, token bị revoke phải fail ở middleware trước controller; token có `orders:read` nhưng truy cập order khác tenant vẫn phải bị Policy từ chối.
 
 #### `Passport/OAuth2`
 
@@ -169,7 +169,7 @@ return Inertia::render('Orders/Index', [
 > Không truyền model raw, secret, internal permission detail hoặc dữ liệu tenant chưa scope vào Inertia props.
 
 > [!WARNING]
-> Oracle: inspect response/history payload phải không chứa token, password hash hoặc record ngoài tenant; partial reload không được làm mất capability decision bắt buộc của page.
+> Khi kiểm tra, inspect response/history payload phải không chứa token, password hash hoặc record ngoài tenant; partial reload không được làm mất capability decision bắt buộc của page.
 
 #### `Livewire action`
 

@@ -181,7 +181,7 @@ Flow cần kiểm tra authorization trước khi sử dụng representation/ETag
 
 ## Giới hạn bằng chứng
 
-- **Static evidence:** response card, header/status/body oracle, streaming boundary và cache scope được đối chiếu với rule và Laravel docs.
+- **Static evidence:** response card, header/status/body tiêu chí kiểm chứng, streaming boundary và cache scope được đối chiếu với rule và Laravel docs.
 - **Chưa có runtime evidence:** chưa chạy reverse proxy, PHP-FPM buffering, large export, client disconnect, CDN cache hoặc conditional request thật.
 - **Khi tích hợp:** test authorization, path safety, memory/query behavior, proxy buffering, ETag variation, private cache và disconnect recovery.
 

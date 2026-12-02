@@ -110,7 +110,7 @@ if ($result->successful()) {
 **Khi dùng.** Dùng để map OS process result vào command/job status trước khi parse output hoặc checkpoint.
 
 > [!NOTE]
-> Test exit 0, non-zero, timeout và exception riêng. Business completion cần oracle domain/checkpoint, không chỉ `successful()`.
+> Test exit 0, non-zero, timeout và exception riêng. Business completion cần tiêu chí kiểm chứng domain/checkpoint, không chỉ `successful()`.
 
 #### `output()` và `errorOutput()`
 

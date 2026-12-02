@@ -85,7 +85,7 @@ $browser->waitUntilMissing('@loading', 5)
 **Khi dùng.** Dùng khi loading overlay thực sự là một phần journey, luôn kết hợp assertion state cuối hoặc error state.
 
 > [!WARNING]
-> App có thể hide spinner khi request fail. Test `waitUntilMissing()` không kèm success/error oracle có thể pass giả.
+> App có thể hide spinner khi request fail. Test `waitUntilMissing()` không kèm success/error tiêu chí kiểm chứng có thể pass giả.
 
 #### `screenshot()`
 
@@ -110,7 +110,7 @@ $browser->visit('/orders')
     ->waitFor('@orders-updated', 5)
     ->assertSee('Orders ready')
     ->screenshot('orders-ready');
-// Output: journey được đồng bộ theo UI condition; screenshot là evidence, không phải pass oracle duy nhất.
+// Output: journey được đồng bộ theo UI condition; screenshot là evidence, không phải pass tiêu chí kiểm chứng duy nhất.
 ```
 
 Browser test chứng minh navigation, DOM, JS và cookie/session behavior trong driver cụ thể. Feature/HTTP test vẫn cần thiết cho authorization, response schema và branch server-only.
@@ -122,13 +122,13 @@ Browser test chứng minh navigation, DOM, JS và cookie/session behavior trong 
 | Mở điểm bắt đầu journey | `visit()` | Không chờ async application state |
 | Text visible contract | `assertSee()` | Không kiểm tra hidden DOM/authorization |
 | Chờ element xuất hiện | `waitFor()` | Selector không chứng minh DB/queue completion |
-| Chờ loading biến mất | `waitUntilMissing()` | Phải kèm success/error oracle |
+| Chờ loading biến mất | `waitUntilMissing()` | Phải kèm success/error tiêu chí kiểm chứng |
 | Debug browser failure | `screenshot()` | Không phải pass/fail assertion |
 | Server-only branch | Feature/HTTP test | Nhanh hơn, không cần browser driver |
 
 ## Giới hạn bằng chứng
 
-- **Static evidence:** browser card, selector oracle, timeout và artifact boundary được đối chiếu với rule.
+- **Static evidence:** browser card, selector tiêu chí kiểm chứng, timeout và artifact boundary được đối chiếu với rule.
 - **Chưa có runtime evidence:** chưa chạy Chrome/driver matrix, asset build, queue-backed UI, browser reconnect hoặc proxy timing.
 - **Khi tích hợp:** test fixture reset, selector stability, async success/error, screenshot redaction, browser version và CI resource contention.
 

@@ -56,7 +56,7 @@ Fortify::authenticateUsing(function (Request $request): ?User {
 > Custom callback có thể vô tình bỏ MFA, lockout, email verification hoặc password rehash. Chỉ thay đúng seam cần thiết và test toàn bộ login pipeline.
 
 > [!IMPORTANT]
-> Oracle: credential sai, user không tồn tại và user bị khóa phải có failure response/thời gian quan sát tương đương; callback không được leak account existence qua status hoặc message.
+> Khi kiểm tra, credential sai, user không tồn tại và user bị khóa phải có failure response/thời gian quan sát tương đương; callback không được leak account existence qua status hoặc message.
 
 #### `RateLimiter::for()`
 
@@ -74,7 +74,7 @@ RateLimiter::for('login', function (Request $request): Limit {
 **Khi dùng.** Kết hợp identity key, IP/device signal và tenant context theo threat model. Đừng dùng email-only key khiến attacker khóa account; đừng dùng IP-only key khiến một NAT bị khóa chung.
 
 > [!WARNING]
-> Oracle: thử nhiều email trên một IP và một email qua nhiều IP; limiter phải giảm brute-force nhưng không biến một request attacker thành account lockout vô hạn.
+> Khi kiểm tra, thử nhiều email trên một IP và một email qua nhiều IP; limiter phải giảm brute-force nhưng không biến một request attacker thành account lockout vô hạn.
 
 #### `Password::broker()`
 
@@ -92,7 +92,7 @@ return back()->with('status', __($status));
 **Khi dùng.** Dùng broker cho forgot-password flow có token expiry, single-use semantics, rate limit và notification delivery. Kiểm tra token hash/storage, URL host và queue mail; không đưa token vào log.
 
 > [!NOTE]
-> Token reset phải có expiry và single-use oracle: token đã consume hoặc hết hạn không được reset lần hai, còn response gửi reset không được xác nhận email có tồn tại.
+> Token reset phải có expiry và single-use tiêu chí kiểm chứng: token đã consume hoặc hết hạn không được reset lần hai, còn response gửi reset không được xác nhận email có tồn tại.
 
 #### `Password::reset()`
 
@@ -117,7 +117,7 @@ $status = Password::reset(
 **Khi dùng.** Validate password strength, invalidate remember/session/token nếu threat model yêu cầu, audit reset và thông báo user. Không trả token mới trực tiếp từ reset callback nếu chưa có decision về session takeover.
 
 > [!IMPORTANT]
-> Oracle: sau reset, session/remember token/API token cũ phải còn hiệu lực hay bị revoke đúng theo policy đã công bố; không để callback ngầm tạo session takeover ngoài ý muốn.
+> Khi kiểm tra, sau reset, session/remember token/API token cũ phải còn hiệu lực hay bị revoke đúng theo policy đã công bố; không để callback ngầm tạo session takeover ngoài ý muốn.
 
 ## Passport OAuth2 lifecycle
 
@@ -176,7 +176,7 @@ $response = Http::withToken($accessToken)
 **Khi dùng.** Chỉ cấp scope tối thiểu, TTL phù hợp và lưu token an toàn. Resource server không nên tin client tự khai user ID trong body; identity phải đến từ verified token.
 
 > [!WARNING]
-> Oracle: expired, revoked, wrong audience và signature bằng key cũ phải fail trước controller; chỉ token hợp lệ mới được resolve principal từ claim đã verify.
+> Khi kiểm tra, expired, revoked, wrong audience và signature bằng key cũ phải fail trước controller; chỉ token hợp lệ mới được resolve principal từ claim đã verify.
 
 #### `Refresh token`
 

@@ -70,7 +70,7 @@ return OrderResource::make($order);
 **Khi dùng.** Dùng cho endpoint trả một record và cần allowlist, conditional field, relationship hoặc top-level meta. Policy, tenant scope và query `findOrFail()` phải hoàn tất trước khi gọi `make()`.
 
 > [!WARNING]
-> Oracle: nếu actor không có quyền xem order, query phải bị chặn trước khi `make()`; resource chỉ kiểm tra shape, không được trở thành lớp quyết định authorization.
+> Khi kiểm tra, nếu actor không có quyền xem order, query phải bị chặn trước khi `make()`; resource chỉ kiểm tra shape, không được trở thành lớp quyết định authorization.
 
 #### `Resource::collection()`
 
@@ -92,7 +92,7 @@ return OrderResource::collection($orders);
 > Single resource, plain collection và paginator có envelope khác nhau. Contract test phải kiểm tra đúng loại response mà client nhận.
 
 > [!NOTE]
-> Oracle: chạy cùng resource với plain `Collection` và paginator phải cho thấy khác biệt envelope/links đúng thiết kế; không dùng một snapshot cho cả ba trường hợp.
+> Khi kiểm tra, chạy cùng resource với plain `Collection` và paginator phải cho thấy khác biệt envelope/links đúng thiết kế; không dùng một snapshot cho cả ba trường hợp.
 
 #### `toArray()`
 
@@ -119,7 +119,7 @@ final class OrderResource extends JsonResource
 **Không nên dùng.** Không trả trực tiếp `$this->resource->toArray()` nếu model có field nội bộ hoặc relation lazy-load. Không dùng resource để thay đổi database state.
 
 > [!IMPORTANT]
-> Oracle: thêm một column nhạy cảm vào model không được tự xuất hiện trong JSON; nếu output đổi chỉ vì migration/model thay đổi thì allowlist đang bị phá vỡ.
+> Khi kiểm tra, thêm một column nhạy cảm vào model không được tự xuất hiện trong JSON; nếu output đổi chỉ vì migration/model thay đổi thì allowlist đang bị phá vỡ.
 
 ## Conditional fields và relationships
 
@@ -164,7 +164,7 @@ return [
 **Khi dùng.** Query layer phải quyết định include được phép, ví dụ `with('customer:id,name')`, và giữ foreign key cần cho hydration. Nếu relation không loaded, client nhận representation không có field đó; hãy document semantics này hoặc dùng endpoint contract riêng.
 
 > [!WARNING]
-> Oracle: bật `Model::preventLazyLoading()` trong test và serialize list có relation chưa load; bài test phải không phát sinh query ngầm và field phải absent theo contract.
+> Khi kiểm tra, bật `Model::preventLazyLoading()` trong test và serialize list có relation chưa load; bài test phải không phát sinh query ngầm và field phải absent theo contract.
 
 #### `whenCounted()`
 
@@ -185,7 +185,7 @@ return CustomerResource::collection($orders);
 **Khi dùng.** Đặt tên aggregate và filter rõ, ví dụ count chỉ tính active orders. Nếu client cần nhiều aggregate khác nhau, version field hoặc tách endpoint để tránh đổi nghĩa của cùng một key.
 
 > [!IMPORTANT]
-> `orders_count` và `visible_orders_count` không được dùng chung một key. Oracle là count trong JSON phải khớp đúng scope query, không chỉ khớp tổng số record trong fixture.
+> `orders_count` và `visible_orders_count` không được dùng chung một key. Khi kiểm tra, count trong JSON phải khớp đúng scope query, không chỉ khớp tổng số record trong fixture.
 
 #### `mergeWhen()`
 
@@ -228,7 +228,7 @@ return OrderResource::collection($orders)
 **Khi dùng.** Dùng cho request ID, schema identifier, links hoặc metadata áp dụng cho toàn response. Giữ key ổn định; không thay đổi shape meta theo role mà không có contract/version rõ.
 
 > [!NOTE]
-> Oracle: `request_id` phải xuất hiện đúng một lần ở top-level và không lặp trong từng item; client không nên phải dò metadata trong mảng `data`.
+> Khi kiểm tra, `request_id` phải xuất hiện đúng một lần ở top-level và không lặp trong từng item; client không nên phải dò metadata trong mảng `data`.
 
 #### `with()`
 
@@ -271,7 +271,7 @@ return OrderResource::make($order)
 **Khi dùng.** Dùng khi cần ETag, content negotiation, cache scope hoặc status cụ thể. ETag phải đại diện cho đúng representation và authorization/cache scope; `304` không bỏ qua kiểm tra quyền.
 
 > [!WARNING]
-> Oracle: cùng resource nhưng khác actor hoặc tenant không được dùng chung ETag nếu representation khác nhau. Test phải kiểm tra `Vary`, cache key và status khi `If-None-Match` khớp.
+> Khi kiểm tra, cùng resource nhưng khác actor hoặc tenant không được dùng chung ETag nếu representation khác nhau. Test phải kiểm tra `Vary`, cache key và status khi `If-None-Match` khớp.
 
 ## Contract evolution
 

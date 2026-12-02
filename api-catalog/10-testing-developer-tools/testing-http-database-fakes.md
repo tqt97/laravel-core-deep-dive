@@ -41,7 +41,7 @@ $response->assertCreated();
 
 **Bản chất.** `assertCreated()` là status assertion cho response 201. Nó diễn đạt create contract rõ hơn `assertStatus(200)`, nhưng chỉ quan sát HTTP response.
 
-**Khi dùng.** Dùng cùng JSON shape, authorization và persistence oracle cho create endpoint.
+**Khi dùng.** Dùng cùng JSON shape, authorization và persistence tiêu chí kiểm chứng cho create endpoint.
 
 > [!NOTE]
 > Negative case phải kiểm tra 401/403/422 và đảm bảo không tạo row. Status 201 một mình có thể pass dù response thiếu ID hoặc DB rollback.
@@ -190,7 +190,7 @@ Queue::assertPushed(SendOrderConfirmation::class);
 // Output: HTTP, database và queue intent cùng được kiểm tra; provider/worker delivery chưa được chứng minh.
 ```
 
-Feature test tốt chọn oracle theo side effect: HTTP shape, DB state, dispatch intent và external provider là các lớp khác nhau. Không cố chứng minh toàn bộ hệ thống bằng một fake.
+Feature test tốt chọn tiêu chí kiểm chứng theo side effect: HTTP shape, DB state, dispatch intent và external provider là các lớp khác nhau. Không cố chứng minh toàn bộ hệ thống bằng một fake.
 
 ## So sánh để chọn API
 
@@ -207,7 +207,7 @@ Feature test tốt chọn oracle theo side effect: HTTP shape, DB state, dispatc
 
 ## Giới hạn bằng chứng
 
-- **Static evidence:** assertions, fake boundary, output oracle và comparison được đối chiếu với rule và Laravel testing docs.
+- **Static evidence:** assertions, fake boundary, output tiêu chí kiểm chứng và comparison được đối chiếu với rule và Laravel testing docs.
 - **Chưa có runtime evidence:** chưa chạy app, real HTTP provider, queue broker/worker, mail renderer, SMTP, broadcast hoặc replica topology.
 - **Khi tích hợp:** test transaction/after-commit, serialization, timeout/retry, provider sandbox, rendered message và database engine thật.
 

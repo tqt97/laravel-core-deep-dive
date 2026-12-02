@@ -71,7 +71,7 @@ Money::mixin(new MoneyMacros(), replace: false);
 
 ## Contract seam
 
-#### Contract interface
+#### `InvoiceRenderer` contract interface
 
 ```php
 interface InvoiceRenderer

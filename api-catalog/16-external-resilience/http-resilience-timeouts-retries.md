@@ -69,7 +69,7 @@ $response = Http::connectTimeout(2)
 **Khi dùng.** Đặt giá trị thấp hơn attempt timeout để fail nhanh khi DNS/network/provider unreachable. Điều chỉnh theo topology proxy, TLS handshake và vùng địa lý; không dùng một giá trị cứng cho mọi provider.
 
 > [!NOTE]
-> Oracle: khi connect bị treo, `connectTimeout(2)` phải kết thúc attempt gần mốc 2 giây; nếu request vẫn chờ tới 8 giây thì phần chậm nằm sau connect phase và cần đo bằng timeout tổng.
+> Khi kiểm tra, khi connect bị treo, `connectTimeout(2)` phải kết thúc attempt gần mốc 2 giây; nếu request vẫn chờ tới 8 giây thì phần chậm nằm sau connect phase và cần đo bằng timeout tổng.
 
 #### `timeout()`
 
@@ -108,7 +108,7 @@ $response = Http::retry(
 **Không nên dùng.** Không retry validation/auth failure hoặc mutation không có idempotency/dedupe. HTTP status 500 không tự chứng minh operation chưa thành công.
 
 > [!WARNING]
-> Oracle: nếu fake response trả 503 hai lần rồi 200, kiểm tra số lần request và tổng delay; nếu provider nhận mutation nhưng client mất response, test phải kết luận `unknown`, không kết luận `failed`.
+> Khi kiểm tra, nếu fake response trả 503 hai lần rồi 200, kiểm tra số lần request và tổng delay; nếu provider nhận mutation nhưng client mất response, test phải kết luận `unknown`, không kết luận `failed`.
 
 #### `retry()` với policy callback
 
@@ -203,7 +203,7 @@ $responses = Http::pool(function (Pool $pool) use ($urls) {
 **Khi dùng.** Giới hạn kích thước pool, đặt timeout từng request, xử lý partial failure và giữ thứ tự/identity bằng key. Không dùng pool để biến nhiều mutation độc lập thành một transaction phân tán.
 
 > [!WARNING]
-> Oracle: với pool gồm `n` URL, downstream phải thấy tối đa `n` request đồng thời trong một batch; một response lỗi không được làm mất kết quả của các key khác hoặc khiến toàn batch bị coi là atomic.
+> Khi kiểm tra, với pool gồm `n` URL, downstream phải thấy tối đa `n` request đồng thời trong một batch; một response lỗi không được làm mất kết quả của các key khác hoặc khiến toàn batch bị coi là atomic.
 
 ## Ví dụ trọng tâm
 

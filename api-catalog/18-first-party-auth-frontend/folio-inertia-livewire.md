@@ -67,7 +67,7 @@ middleware('auth:web');
 **Khi dùng.** Dùng cho page route có mapping rõ, giữ route inventory và middleware explicit. Với tenant/resource nhạy cảm, gọi Policy trong page/controller trước khi render.
 
 > [!WARNING]
-> Oracle: truy cập trực tiếp URL với model ID của tenant khác phải bị chặn bởi policy; việc file nằm dưới `pages/orders` không được xem là ownership proof.
+> Khi kiểm tra, truy cập trực tiếp URL với model ID của tenant khác phải bị chặn bởi policy; việc file nằm dưới `pages/orders` không được xem là ownership proof.
 
 #### `Folio middleware()`
 
@@ -119,7 +119,7 @@ router.reload({ only: ['orders', 'filters'] });
 > Partial reload là optimization của transport, không phải cache authorization. Mỗi request vẫn phải chạy server policy.
 
 > [!NOTE]
-> Oracle: prop bị omit phải giữ semantics “không yêu cầu refresh”, không bị coi là `null`/empty. Test reload sau khi quyền hoặc filter thay đổi để phát hiện stale UI.
+> Khi kiểm tra, prop bị omit phải giữ semantics “không yêu cầu refresh”, không bị coi là `null`/empty. Test reload sau khi quyền hoặc filter thay đổi để phát hiện stale UI.
 
 ## Livewire round-trip lifecycle
 
@@ -162,7 +162,7 @@ public function archive(): void
 **Khi dùng.** Validate input, resolve tenant/resource, authorize, transaction mutation và audit trong action/service. Với double-click hoặc nhiều tab, thêm idempotency/state transition để tránh lặp side effect.
 
 > [!WARNING]
-> Oracle: gọi action hai lần trên cùng state phải trả kết quả idempotent hoặc lỗi domain rõ; không được tạo hai side effect chỉ vì hai round-trip hợp lệ.
+> Khi kiểm tra, gọi action hai lần trên cùng state phải trả kết quả idempotent hoặc lỗi domain rõ; không được tạo hai side effect chỉ vì hai round-trip hợp lệ.
 
 #### `wire:model`
 
