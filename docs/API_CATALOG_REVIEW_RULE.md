@@ -17,7 +17,7 @@ Mỗi API hoặc nhóm API chỉ được gộp khi chúng có cùng contract v�
 
 ```php
 $result = API(...);
-// Output: giá trị/side effect cụ thể, có thể dùng làm test oracle.
+// Output: giá trị/side effect cụ thể, có thể dùng làm tiêu chí kiểm chứng.
 ```
 
 **Bản chất.** API làm gì, nhận input nào, trả output nào, chạy ở lifecycle/boundary nào.
@@ -25,7 +25,7 @@ $result = API(...);
 **Khi dùng.** Use case cụ thể và lý do chọn API này.
 
 > [!NOTE]
-> Oracle/failure mode/trade-off cụ thể của chính API này.
+> Kỳ vọng kiểm chứng, failure mode hoặc trade-off cụ thể của chính API này.
 ```
 
 Card đạt chuẩn phải thỏa tất cả điều kiện sau:
@@ -36,7 +36,8 @@ Card đạt chuẩn phải thỏa tất cả điều kiện sau:
 - `Bản chất` giải thích semantics, input/output và lifecycle; không chỉ paraphrase tên method.
 - `Khi dùng` nêu use case và điều kiện chọn API; phải có boundary “không dùng khi” nếu API dễ bị dùng sai.
 - Alert phải chứa ít nhất một expected outcome, failure mode, security boundary, concurrency/lifecycle risk hoặc trade-off có thể kiểm chứng.
-- Note không được chỉ là “hãy test”, “dùng khi cần”, “kiểm tra version” hoặc “phù hợp tùy trường hợp”. Một note hợp lệ phải chuyển được thành test oracle, reproduction case hoặc quyết định kiến trúc.
+- Note không được chỉ là “hãy test”, “dùng khi cần”, “kiểm tra version” hoặc “phù hợp tùy trường hợp”. Một note hợp lệ phải chuyển được thành tiêu chí kiểm chứng, reproduction case hoặc quyết định kiến trúc.
+- Không dùng nhãn tiếng Anh lặp lại để mở đầu note. Viết thẳng expected outcome, điều kiện thất bại, cách kiểm tra hoặc quyết định sử dụng bằng tiếng Việt tự nhiên.
 
 ## Coverage và tính duy nhất
 
@@ -59,7 +60,7 @@ Khi phù hợp với domain, review phải kiểm tra các chiều sau:
 | Security | Có auth, tenant, XSS, SSRF, secret, PII, path hoặc untrusted input boundary không? |
 | Performance | Có memory, query, payload, queue age, provider latency hoặc cache stampede risk không? |
 | Comparison | API gần nghĩa khác nhau ở contract nào và khi nào phải chọn cái còn lại? |
-| Test oracle | Có input, expected output và negative case đủ cụ thể để viết test không? |
+| Test tiêu chí kiểm chứng | Có input, expected output và negative case đủ cụ thể để viết test không? |
 
 Không phải API nào cũng cần viết dài về mọi chiều, nhưng chiều nào có rủi ro thì không được bỏ qua hoặc thay bằng khẩu hiệu.
 
