@@ -46,7 +46,7 @@ $users = User::query()->orderBy('id')->paginate(25);
 **Khi dùng.** Dùng khi client cần tổng số và số trang; order phải có tie-breaker ổn định.
 
 > [!IMPORTANT]
-> Oracle: count query và page query phải giữ cùng filter/tenant scope; nếu insert/delete giữa hai query làm total và item page lệch nhau, đó là consistency trade-off của offset pagination chứ không phải bug của view.
+> Count query và page query phải giữ cùng filter/tenant scope. Nếu insert/delete giữa hai query làm total và item page lệch nhau, đó là trade-off nhất quán của offset pagination chứ không phải lỗi của view.
 
 > [!NOTE]
 > `paginate()` chạy thêm count để tạo total; đây là điểm khác biệt chính so với `simplePaginate()`.
@@ -79,7 +79,7 @@ $users = User::query()->orderBy('id')->simplePaginate(25);
 **Khi dùng.** Dùng khi chỉ cần next/previous và muốn bỏ COUNT query; vẫn cần order ổn định.
 
 > [!NOTE]
-> Oracle: page sâu vẫn phải chịu offset scan/skip; benchmark page 1 và page cuối trên cardinality gần production trước khi chọn `simplePaginate()` cho feed lớn.
+> Trang sâu vẫn phải chịu chi phí offset scan/skip. Hãy benchmark trang đầu và trang cuối trên cardinality gần production trước khi chọn `simplePaginate()` cho feed lớn.
 
 > [!NOTE]
 > `simplePaginate()` bỏ count nhưng vẫn chịu chi phí offset; trang sâu có thể vẫn phải scan/skip nhiều row.
@@ -97,7 +97,7 @@ $users = User::query()->orderBy('id')->cursorPaginate(25);
 **Khi dùng.** Dùng cho feed lớn cần token ổn định; vẫn có thể eager load relation, nhưng phải kiểm soát query shape và payload của từng page.
 
 > [!WARNING]
-> Oracle: order columns phải non-null và có tie-breaker duy nhất; nếu thay order/filter sau khi phát cursor, client phải nhận token invalid rõ thay vì lặp/mất item âm thầm.
+> Các cột order phải non-null và có tie-breaker duy nhất. Nếu thay order/filter sau khi phát cursor, client phải nhận token không hợp lệ rõ ràng thay vì âm thầm lặp hoặc mất item.
 
 
 | API | Query chính | Metadata | Phù hợp | Chi phí/giới hạn |
@@ -166,7 +166,7 @@ $url = User::query()->paginate(25)->fragment('results')->url(2);
 **Khi dùng.** Dùng cho UX scroll tới vùng kết quả; không kỳ vọng fragment thay đổi query hoặc được gửi lên server.
 
 > [!NOTE]
-> Fragment không được gửi lên server; không dùng nó để truyền state hoặc authorization.
+> Server nhận query string nhưng không nhận phần `#results`; state này chỉ tồn tại trong browser sau navigation. Không đặt tenant, token hoặc quyết định authorization trong fragment.
 
 
 #### `through($callback)`
@@ -196,7 +196,7 @@ $links = User::query()->paginate(25)->onEachSide(2)->links();
 **Khi dùng.** Dùng khi điều chỉnh số link hiển thị ở view; không giải quyết offset cost hay số query.
 
 > [!NOTE]
-> Thay đổi số link chỉ ảnh hưởng presentation; không làm offset query rẻ hơn.
+> Thay `onEachSide()` chỉ đổi số anchor được render, không đổi `COUNT(*)`, `OFFSET` hay page query. Nếu chỉ đổi cửa sổ link, benchmark query phải giữ nguyên.
 
 
 #### `total()`
@@ -211,7 +211,7 @@ $total = User::query()->paginate(25)->total();
 **Khi dùng.** Dùng trên LengthAwarePaginator khi cần tổng số; không gọi với simple/cursor paginator nếu contract không có count.
 
 > [!NOTE]
-> Chỉ gọi `total()` trên paginator có count; cursor/simple paginator không có cùng semantics.
+> `total()` chỉ có giá trị trên `LengthAwarePaginator`; gọi nó trên `simplePaginate()`/`cursorPaginate()` phải bị loại khỏi code path hoặc được thay bằng `hasMorePages()`, vì hai paginator đó không thực hiện count đầy đủ.
 
 
 #### `lastPage()`
@@ -226,7 +226,7 @@ $last = User::query()->paginate(25)->lastPage();
 **Khi dùng.** Dùng để hiển thị page cuối trong offset pagination; không có ý nghĩa với cursor pagination.
 
 > [!NOTE]
-> `lastPage()` phụ thuộc total và per-page; không chuyển giá trị này sang cursor pagination.
+> `lastPage()` là phép tính từ total/per-page của length-aware paginator. Cursor paginator không có total contract; nếu code đòi `lastPage()` phải fail rõ hoặc chọn `paginate()` ngay từ query boundary.
 
 
 #### `currentPage()`

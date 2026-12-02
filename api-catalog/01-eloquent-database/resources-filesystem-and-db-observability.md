@@ -81,7 +81,92 @@ return PostResource::collection(Post::query()->latest()->get());
 **Khi dùng.** Dùng để map một tập model cùng resource contract; preload relation/count trước khi tạo collection.
 
 > [!NOTE]
-> Collection resource giữ metadata paginator nhưng không tự giới hạn field/authorization của từng item.
+> Resource collection có thể giữ links/meta của paginator nhưng mỗi item vẫn phải qua allowlist và policy riêng. Test response với item không được phép xem để chứng minh wrapper không tự authorize.
+
+#### `$this->whenLoaded('posts')`
+
+```php
+return [
+    'id' => $this->id,
+    'posts' => PostResource::collection($this->whenLoaded('posts')),
+];
+// Output: posts chỉ xuất hiện khi relation đã eager load; serializer không tự query relation.
+```
+
+**Bản chất.** `whenLoaded()` trả conditional value dựa trên relation đã có trong model loaded relations. Nó bảo vệ serializer khỏi lazy loading, nhưng không preload relation và không authorize dữ liệu.
+
+**Khi dùng.** Dùng trong Resource khi endpoint có nhiều query graph; preload bằng `with()`/`load()` ở query layer rồi mới serialize.
+
+> [!WARNING]
+> Nếu quên preload, field có thể bị loại khỏi payload mà không phải exception. Test riêng payload khi relation loaded và chưa loaded để tránh breaking API âm thầm.
+
+#### `$this->whenCounted('posts')`
+
+```php
+return [
+    'id' => $this->id,
+    'posts_count' => $this->whenCounted('posts'),
+];
+// Output: posts_count chỉ được serialize khi model có attribute posts_count từ loadCount/withCount.
+```
+
+**Bản chất.** `whenCounted()` chỉ đưa count attribute vào representation nếu count đã được nạp; nó không chạy aggregate query và không đảm bảo count dùng đúng filter nghiệp vụ.
+
+**Khi dùng.** Dùng khi response contract cho phép field optional theo query projection; dùng `loadCount()`/`withCount()` với predicate rõ ở query layer.
+
+> [!NOTE]
+> Assertion phải kiểm tra count có cùng tenant/filter với danh sách relation. Có `posts_count` không đồng nghĩa count đã phản ánh policy hoặc snapshot mới nhất.
+
+#### `$this->whenAggregated(...)`
+
+```php
+return [
+    'comments_avg_score' => $this->whenAggregated('comments', 'score', 'avg'),
+];
+// Output: field chỉ xuất hiện khi aggregate tương ứng đã được load; Resource không tự chạy query.
+```
+
+**Bản chất.** `whenAggregated()` conditionally serialize aggregate attribute do `withAvg`, `withSum`, `withMin` hoặc `withMax` chuẩn bị. Nó không tính lại aggregate tại response boundary.
+
+**Khi dùng.** Dùng khi endpoint có projection aggregate tùy chọn; đặt alias và predicate/tenant filter rõ ở query layer.
+
+> [!NOTE]
+> Tên relation, column, function và alias phải khớp nhau. Test payload khi aggregate chưa load để tránh serialize `null` như thể đó là giá trị aggregate thật.
+
+#### `$this->whenHas()` và `$this->mergeWhen()`
+
+```php
+return [
+    'id' => $this->id,
+    'secret' => $this->whenHas('secret'),
+    ...$this->mergeWhen($request->user()->can('view-secret'), ['scope' => 'private']),
+];
+// Output: attribute/field chỉ xuất hiện theo state đã hydrate và condition; không API nào tự authorize model.
+```
+
+**Bản chất.** `whenHas()` kiểm tra attribute đã tồn tại trong resource/model projection; `mergeWhen()` merge một map field khi condition đúng. Cả hai chỉ điều khiển representation, không fetch field, sanitize value hay thay policy.
+
+**Khi dùng.** Dùng cho response contract có field optional; thực hiện authorization trước, và tránh condition tạo khác biệt khó cache giữa các actor nếu response dùng shared cache.
+
+> [!WARNING]
+> `whenHas('secret')` chỉ chứng minh attribute đã được select/hydrate, không chứng minh actor được phép xem. `mergeWhen()` cũng không sanitize HTML/URL hoặc che PII.
+
+#### `$this->whenPivotLoaded(...)`
+
+```php
+return [
+    'id' => $this->id,
+    'role' => $this->whenPivotLoaded('team_user', fn () => $this->pivot->role),
+];
+// Output: role chỉ xuất hiện khi pivot team_user đã được load; Resource không tự query pivot.
+```
+
+**Bản chất.** `whenPivotLoaded()` conditionally serialize pivot metadata nếu pivot accessor/table đã có trên model. Nó không eager load pivot, validate field hoặc authorize quan hệ.
+
+**Khi dùng.** Dùng cho resource dùng chung giữa endpoint có/không có pivot; preload bằng `withPivot()` và kiểm tra policy ở query/use-case layer.
+
+> [!WARNING]
+> Tên pivot/accessor phải khớp relation thực tế. Pivot có thể chứa tenant, role hoặc secret metadata; “đã loaded” không đồng nghĩa actor được xem.
 
 
 #### `loadCount('posts')`
@@ -96,7 +181,7 @@ $user->loadCount('posts');
 **Khi dùng.** Dùng khi response cần count nhưng không cần payload relation; preload cùng query list để tránh query per item.
 
 > [!NOTE]
-> Count attribute chỉ hợp lệ trong response khi query layer đã load đúng relation và alias.
+> `loadCount('posts')` tự chạy aggregate và thêm `posts_count`; nếu dùng alias hoặc gọi trên collection rỗng, hãy assert đúng tên attribute và query count thay vì kiểm tra `$user->posts`.
 
 
 #### `->additional([...])`
@@ -167,7 +252,7 @@ Storage::disk('private')->put($path, $contents);
 **Khi dùng.** Dùng cho payload nhỏ đã ở memory; với file lớn hoặc stream, chuyển sang writeStream để tránh peak memory.
 
 > [!NOTE]
-> `put()` giữ contents trong memory; file lớn nên dùng stream và kiểm tra failure return/throw.
+> Upload một payload lớn bằng `put()` phải được đo peak memory; driver không throw nếu `throw` chưa bật có thể trả `false`. Với stream, cần kiểm tra bytes/metadata object sau write.
 
 
 #### `putFile($dir, $uploadedFile)`
@@ -194,7 +279,7 @@ $path = Storage::disk('private')->putFileAs('documents', $file, $safeName);
 
 **Bản chất.** `putFileAs()` vẫn ghi từ UploadedFile nhưng dùng tên caller cung cấp; collision/overwrite phải do policy disk và domain quyết định.
 
-**Khi dùng.** Dùng khi storage key cần ổn định để retry không tạo file trùng. Oracle: cùng idempotency key phải map tới cùng path hoặc trả conflict rõ; filename user gửi không được quyết định path trực tiếp.
+**Khi dùng.** Dùng khi storage key cần ổn định để retry không tạo file trùng. Cùng idempotency key phải map tới cùng path hoặc trả conflict rõ; filename user gửi không được quyết định path trực tiếp.
 
 > [!NOTE]
 > Tên do caller đưa vào phải sanitize và có collision policy; không dùng original filename làm identity.
@@ -243,7 +328,7 @@ $url = Storage::disk('s3')->temporaryUrl($path, now()->addMinutes(5));
 **Khi dùng.** URL có thời hạn; quyền truy cập phải nằm ở policy/object key.
 
 > [!WARNING]
-> Oracle: revoke object hoặc đổi policy sau khi cấp URL không nhất thiết vô hiệu bearer URL đã phát; chọn TTL/indirection/revocation strategy theo sensitivity.
+> Revoke object hoặc đổi policy sau khi cấp URL không nhất thiết vô hiệu bearer URL đã phát; chọn TTL, indirection hoặc revocation strategy theo sensitivity.
 
 > [!NOTE]
 > Signed URL là bearer capability; expiry không thay thế authorization trước khi cấp.
@@ -263,7 +348,7 @@ $url = Storage::disk('s3')->temporaryUrl($path, now()->addMinutes(5));
 **Khi dùng.** Dùng cho download/upload trực tiếp có hạn; không coi signed URL là policy thay thế.
 
 > [!IMPORTANT]
-> Oracle: finalize upload phải kiểm tra owner, content length/type, checksum và object key; upload thành công qua signed URL chưa chứng minh object hợp lệ trong domain.
+> Finalize upload phải kiểm tra owner, content length/type, checksum và object key; upload thành công qua signed URL chưa chứng minh object hợp lệ trong domain.
 
 
 | `API` | Output/side effect | Ghi chú |
@@ -326,7 +411,7 @@ DB::listen(function (QueryExecuted $event): void {
 **Khi dùng.** Dùng cho telemetry từng query ở local/staging hoặc sampling production; redact binding trước khi log.
 
 > [!NOTE]
-> Không log bindings/raw SQL chứa PII; fingerprint hoặc sampling an toàn hơn ở production.
+> Không log bindings/raw SQL chứa PII. Production nên fingerprint/sampling và kiểm tra listener chỉ đăng ký một lần trong worker; nếu đăng ký lặp, cùng query có thể tạo nhiều telemetry event.
 
 
 #### `DB::whenQueryingForLongerThan($ms, $callback)`
@@ -343,7 +428,7 @@ DB::whenQueryingForLongerThan(500, function (Connection $connection, QueryExecut
 **Khi dùng.** Dùng để bắt cumulative DB budget của request/job; phân biệt với một query đơn lẻ chậm.
 
 > [!NOTE]
-> Cumulative threshold không chỉ ra query thủ phạm; kết hợp query fingerprint và trace context.
+> Cumulative threshold chỉ nói tổng query time đã vượt ngưỡng, không chỉ ra query thủ phạm. Handler phải ghi fingerprint/trace context và kiểm tra query count để phân biệt một query chậm với nhiều query nhỏ.
 
 
 #### `DB::whenTransactionRunsLongerThan($ms, $callback)`
@@ -377,7 +462,7 @@ $duration = DB::connection()->totalQueryDuration() - $start;
 **Khi dùng.** Dùng để tạo delta trong cùng lifecycle request/job; reset counter không đồng nghĩa reset database latency.
 
 > [!NOTE]
-> Counter là cumulative theo connection; worker lâu sống phải reset/đo delta đúng request.
+> `totalQueryDuration()` là counter cumulative của connection. Với worker lâu sống, lấy giá trị đầu/cuối của từng job để tính delta; không gắn trực tiếp counter tổng vào latency của một request.
 
 
 #### `Connection::isVitess()`
@@ -392,7 +477,7 @@ $isVitess = DB::connection()->isVitess();
 **Khi dùng.** Dùng để rẽ nhánh capability đã biết của Vitess; không dùng bool này làm health check hay consistency proof.
 
 > [!NOTE]
-> Capability flag không phải health check; topology/routing phải được kiểm tra bằng connection contract riêng.
+> `isVitess()` chỉ trả lời capability/topology flag của connection, không chứng minh database đang healthy hoặc request đã route đúng. Health check phải kiểm tra connection/query contract riêng.
 
 
 #### `olap($callback)`
@@ -409,7 +494,7 @@ $rows = DB::connection('analytics')->olap(function ($query) {
 **Khi dùng.** Dùng cho workload analytics trên connection/grammar được cấu hình; không đưa transaction OLTP assumption vào callback.
 
 > [!NOTE]
-> OLAP grammar không đảm bảo parity với query/transaction OLTP; kiểm tra engine và timeout riêng.
+> `olap()` không bảo đảm parity về grammar, index hoặc transaction semantics với OLTP. Test SQL/timeout riêng trên Vitess/PlanetScale và không đưa query OLAP nặng vào request latency-sensitive.
 
 
 #### `Model::preventLazyLoading()`
@@ -424,7 +509,7 @@ Model::preventLazyLoading(! app()->isProduction());
 **Khi dùng.** Dùng ở local/test để biến query ngầm thành lỗi phát hiện được; production nên chọn report/log policy rõ.
 
 > [!NOTE]
-> Strictness nên bật ở local/test trước; bật production cần handler không làm hỏng response contract.
+> Strictness nên bật ở local/test để biến lazy load thành failure quan sát được. Nếu bật production, handler phải report/log mà không làm hỏng response; query budget vẫn cần test riêng vì strictness không tự eager load.
 
 
 #### `->dumpRawSql()`
@@ -437,6 +522,9 @@ User::query()->where('active', true)->dumpRawSql();
 **Bản chất.** `dumpRawSql()` render SQL với bindings để debug tại call site; output không phải execution proof và có thể chứa secret/PII.
 
 **Khi dùng.** Dùng local để đọc SQL sau binding; không ghi raw SQL chứa PII vào production log.
+
+> [!WARNING]
+> `dumpRawSql()` chỉ render câu SQL để quan sát, không chạy câu lệnh và không chứng minh query plan. Binding có thể chứa secret/PII; chỉ dùng trong môi trường được kiểm soát.
 
 
 | `API` | Trigger | Dùng để |
@@ -453,6 +541,20 @@ User::query()->where('active', true)->dumpRawSql();
 Ví dụ tránh log `$event->bindings` mặc định. Cần biết query nào chậm thì dùng secure tracing/obfuscation hoặc fingerprint; lưu ý một query nhanh nhiều lần vẫn có thể gây cumulative latency.
 
 Theo dõi thời gian query không cho biết connection pool đã gần cạn. `php artisan db:monitor --databases=mysql,pgsql --max=100` phát `DatabaseBusy` khi số connection vượt ngưỡng; lên lịch chạy định kỳ và đăng ký listener/alert cho event. Ngưỡng phải dựa trên giới hạn DB/proxy và số worker thực tế, vì event chỉ phát hiện áp lực connection chứ không xử lý nguyên nhân. `db:show`/`db:table` hữu ích để chẩn đoán thủ công; tránh `--counts` trên bảng lớn nếu chi phí đếm row đáng kể.
+
+#### `db:monitor`
+
+```bash
+php artisan db:monitor --databases=mysql,pgsql --max=100
+# Output: framework kiểm tra connection count và phát DatabaseBusy khi database vượt ngưỡng.
+```
+
+**Bản chất.** `db:monitor` là command kiểm tra áp lực connection theo lịch; nó phát event/telemetry khi vượt `--max`, không tự đóng connection, scale worker hoặc sửa nguyên nhân pool exhaustion.
+
+**Khi dùng.** Dùng với scheduler/alerting để phát hiện sớm pool pressure; cấu hình ngưỡng theo giới hạn database/proxy và tổng worker thực tế.
+
+> [!WARNING]
+> `DatabaseBusy` là tín hiệu vượt ngưỡng tại thời điểm kiểm tra, không phải bằng chứng request nào gây ra sự cố. Ghép event với connection metrics, worker count và query/lock telemetry trước khi scale hoặc kill process.
 
 `whenQueryingForLongerThan` theo dõi tổng thời gian query, không tự cho biết nguyên nhân query plan/index. Ghép với slow query logs, `EXPLAIN`, cardinality, lock waits và route/request trace. `preventLazyLoading` phát hiện một lớp N+1; không thay query-count budget hay profiling.
 

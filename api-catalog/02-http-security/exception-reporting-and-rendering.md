@@ -249,7 +249,7 @@ Renderer trả `Response` thì thay default response cho type khớp; không tr�
 **Khi dùng.** Giữ nguyên status code, content negotiation và redirect semantics; chỉ thay response khi điều kiện hẹp. Production không trả stack trace, exception message hoặc provider payload.
 
 > [!NOTE]
-> Final response hook phải giữ status/content negotiation; không biến production exception thành stack trace hoặc raw provider body.
+> Test cùng một exception qua JSON, HTML, redirect và status `401`/`403`/`404`/`500`: hook phải giữ status/content negotiation sau khi thêm envelope hoặc header. Không dùng `respond()` để biến mọi lỗi thành `200`, vì client sẽ coi failure là thành công và retry/audit policy có thể bị sai.
 
 `respond()` cho phép chỉnh response sau khi exception được render, hữu ích cho headers/redirect đặc biệt. Chỉ sửa status/body theo điều kiện chính xác; callback áp rộng có thể làm hỏng 404/403/422 và redirect semantics. Khi render view từ callback, truyền status rõ ràng.
 
@@ -295,7 +295,7 @@ try {
 ## Lưu ý khi sử dụng
 
 > [!WARNING]
-> report ghi nhận lỗi; render/response mapping quyết định output; không đưa secret hoặc raw input vào context.
+> Một exception có thể được report thành công nhưng vẫn trả response sai nếu mapping không giữ status/content negotiation. Kiểm tra riêng log/context và HTTP response; redact authorization, cookie, SQL bindings và raw provider body trước khi gửi vào reporter.
 
 ## Tham khảo
 

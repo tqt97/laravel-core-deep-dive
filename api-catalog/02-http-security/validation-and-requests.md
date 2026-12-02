@@ -90,17 +90,18 @@ if ($validator->fails()) {
 > [!NOTE]
 > `exists`/`unique` chạy trước write nên hai request vẫn có thể cùng pass. Bắt lỗi constraint ở service/repository và map lại error contract; đừng coi validation query là lock.
 
-#### `passes()`
+#### `passes()` và `fails()`
 
 ```php
 $validator = Validator::make($input, $rules);
 $accepted = $validator->passes();
-// Output: boolean validation; lỗi chi tiết nằm trong $validator->errors().
+$rejected = $validator->fails();
+// Output: passes() và fails() trả hai boolean đối nghịch; lỗi chi tiết nằm trong $validator->errors().
 ```
 
-**Bản chất.** `passes()` chạy toàn bộ validator hiện tại và trả boolean; lỗi nằm trong error bag và không tự redirect, throw hay tạo JSON response. Nó cũng không làm write sau đó trở nên atomic.
+**Bản chất.** `passes()` chạy validator và trả `true` khi không có lỗi; `fails()` là nhánh phủ định để đọc flow thất bại. Cả hai chỉ trả boolean, không tự redirect, throw hay tạo JSON response; chúng cũng không làm write sau đó trở nên atomic.
 
-**Khi dùng.** Dùng cho flow cần tự chọn response hoặc gom nhiều kết quả; luôn đọc errors và không coi boolean pass là authorization.
+**Khi dùng.** Dùng cho flow cần tự chọn response hoặc gom nhiều kết quả; chọn một nhánh kiểm tra rõ ràng thay vì gọi cả hai trong production code. Luôn đọc `errors()` khi fail và không coi boolean pass là authorization.
 
 > [!NOTE]
 > Sau `passes()`, đọc `errors()` khi fail và `validated()` khi pass. Test duplicate/concurrent write riêng vì `unique`/`exists` chỉ là pre-check trước database constraint.
@@ -120,6 +121,21 @@ $sort = $request->input('sort', 'created_at');
 
 > [!NOTE]
 > Accessor chỉ đọc dữ liệu; trước khi gọi service hãy xác định rõ field nào đến từ route/session và field nào do client cung cấp. Không cho client gửi `user_id`, `tenant_id` hoặc ownership key rồi dùng nó làm identity đã tin cậy.
+
+#### `$request->query($key, $default)`
+
+```php
+$sort = $request->query('sort', 'created_at');
+$page = $request->query('page', 1);
+// Output: chỉ đọc giá trị từ query string; body cùng tên không ghi đè kết quả.
+```
+
+**Bản chất.** `query()` đọc riêng query bag của request và trả giá trị mặc định khi key vắng mặt. Nó không ép kiểu, không validate và không biến query parameter thành một phần của authorization decision.
+
+**Khi dùng.** Dùng cho filter, sort, pagination hoặc signed URL khi contract chỉ cho phép tham số trên URL. Nếu field có thể đến từ body hoặc query theo cùng tên, dùng accessor riêng và reject ambiguity thay vì dùng `input()` một cách ngầm định.
+
+> [!NOTE]
+> Test key absent, query có giá trị rỗng, body có cùng key và query bị sửa sau khi ký URL. `query()` giữ đúng nguồn dữ liệu nhưng không chứng minh giá trị đã được ký, hợp lệ hoặc caller có quyền dùng nó.
 
 | API | Object | Giá trị/hiệu ứng | Dùng khi và lưu ý |
 | --- | --- | --- | --- |
@@ -177,6 +193,21 @@ $order = $service->create($payload);
 
 > [!NOTE]
 > Assert chính xác field nào xuất hiện trong `validated()` khi input absent, excluded hoặc prohibited. Payload này chỉ là allowlist từ HTTP; service vẫn phải dựng command có actor/tenant từ server và database vẫn phải xử lý race ở write boundary.
+
+#### `$request->safe()`
+
+```php
+$payload = $request->safe()->only(['email', 'name']);
+$service->updateProfile($request->user(), $payload);
+// Output: ValidatedInput chỉ chứa field đã qua rules và được chọn trong allowlist.
+```
+
+**Bản chất.** `safe()` trả `ValidatedInput`, một wrapper cho dữ liệu đã qua validation với các phép lấy `only()`, `except()` và `all()`. Nó giới hạn payload đi tiếp nhưng không thêm actor, tenant, policy hoặc invariant domain vào dữ liệu.
+
+**Khi dùng.** Dùng khi use case chỉ nhận một tập field rõ ràng hoặc cần tách payload đã validate khỏi raw request. Với command nghiệp vụ, hãy chuyển wrapper này thành DTO/command có identity và context do server dựng; không truyền toàn bộ `safe()->all()` vào mass assignment nếu rules có thể thay đổi.
+
+> [!NOTE]
+> Test field absent, excluded, prohibited và field hợp lệ nhưng không được chọn trong `only()`. `safe()` là allowlist của HTTP payload, không phải bằng chứng actor được phép sửa resource hoặc database đã chống race.
 
 #### `validate()`
 
@@ -444,8 +475,7 @@ final class UpdatePostRequest extends FormRequest
         ];
     }
 }
-// Output: request bị từ chối trước controller nếu policy fail hoặc payload không đạt rules.
-// Output: false tạo authorization failure trước khi controller nhận request.
+// Output: authorize=false tạo authorization failure trước controller; chỉ payload đã pass rules mới được đưa vào action.
 ```
 
 **Bản chất.** `authorize()` quyết định actor có được thực hiện operation hay không trước khi rules chạy; nó không thay thế Policy cho mọi resource.
@@ -505,18 +535,6 @@ protected function prepareForValidation(): void
 
 Form Request gom `authorize()` và `rules()` cho một operation HTTP. Nó tự được container resolve trước khi controller method chạy. Dùng khi validation/authorization đủ đặc thù cho action; nếu nhiều entrypoint gọi cùng use case, giữ domain validation trong application/domain service thay vì chỉ đặt trong Form Request.
 
-`prepareForValidation()` chạy trước rules và phù hợp để canonicalize input theo đúng semantics domain (ví dụ username được định nghĩa là case-insensitive):
-
-```php
-protected function prepareForValidation(): void
-{
-    $this->merge([
-        'username' => mb_strtolower(trim((string) $this->input('username'))),
-    ]);
-}
-// Output: normalization chạy trước rules; username đã canonicalize theo domain policy.
-```
-
 Chỉ normalize những field mà domain quy định rõ; không tự lowercase email/identifier nếu hệ thống cần giữ nguyên biểu diễn. Normalize không thay validation, authorization hay allowlist persistence; đừng merge derived trust flag/tenant ID từ input client.
 
 ```php
@@ -536,7 +554,7 @@ final class UpdatePostRequest extends FormRequest
         ];
     }
 }
-// Output: request bị từ chối trước controller nếu policy fail hoặc payload không đạt rules.
+// Output: action chỉ nhận request sau khi policy của post và toàn bộ field contract cùng pass.
 ```
 
 ### Resolve model mà vẫn scope theo tenant
@@ -646,30 +664,11 @@ Với request mong JSON, `ValidationException` thường chuyển thành HTTP 42
 
 ## Chọn nhanh
 
-
-#### `Validator::make()`
-
-```php
-// Xem ví dụ đầy đủ ở phần Rules nâng cao; validator chưa ném lỗi ngay.
-$validator = Validator::make($request->all(), [
-    'items' => ['required', 'array', 'min:1'],
-    'items.*.sku' => ['required', 'string'],
-]);
-
-if ($validator->fails()) {
-    return response()->json(['errors' => $validator->errors()], 422);
-}
-
-$payload = $validator->validated();
-// Output: caller tự chọn response và chỉ dùng payload đã validated.
-```
-
-**Bản chất.** `Validator::make()` trả validator object chưa ném lỗi ngay; ứng dụng có thể chạy `fails()`, đọc messages, thêm `after()` hook và tự map lỗi trước khi quyết định response.
-
-**Khi dùng.** Dùng ngoài controller hoặc khi cần error envelope riêng; luôn gọi `validated()` sau khi xác nhận không fail.
-
-> [!NOTE]
-> Validator object không tự dừng request: phải gọi `fails()` trước, chỉ gọi `validated()` sau khi pass, rồi mới chuyển payload sang use case.
+- Endpoint nhỏ, muốn giữ response mặc định: `$request->validate()`.
+- Cần nhiều phase, error envelope riêng hoặc xử lý ngoài controller: `Validator::make()`.
+- Cần tách authorization/rules khỏi controller: Form Request.
+- Cần payload allowlist có chọn lọc: `$request->safe()->only(...)`.
+- Cần invariant phụ thuộc database hiện hành: kiểm tra lại trong transaction và constraint/lock.
 
 #### `sometimes()`
 

@@ -116,7 +116,7 @@ Log::shareContext(['release' => $releaseId]);
 **Khi dùng.** Dùng `withContext()` cho request/job-local correlation ID; dùng `shareContext()` khi mọi channel trong cùng lifecycle cần cùng release/tenant marker. Gắn lifecycle cleanup rõ ràng trong Octane/queue worker.
 
 > [!WARNING]
-> Oracle là log ở channel đích có correlation ID nhưng không có token/password/PII dư thừa; test nhiều request trên cùng worker để chắc context cũ không rò sang actor tiếp theo.
+> Khi kiểm tra, log ở channel đích có correlation ID nhưng không có token/password/PII dư thừa; test nhiều request trên cùng worker để chắc context cũ không rò sang actor tiếp theo.
 
 ## Log exception và correlation ID
 
@@ -153,7 +153,7 @@ Không log rồi nuốt exception nếu luồng gọi cần retry/rollback. Nế
 **Khi dùng.** Dùng để đặt policy ở application bootstrap và giữ response theo content negotiation. Giữ domain exception riêng với lỗi hạ tầng để status, log level và retry decision không bị trộn.
 
 > [!NOTE]
-> Oracle là cùng exception có report đúng số lần và response đúng media type/status; không trả `$e->getMessage()`/stack trace cho client nếu message có secret, path hoặc provider payload.
+> Khi kiểm tra, cùng exception có report đúng số lần và response đúng media type/status; không trả `$e->getMessage()`/stack trace cho client nếu message có secret, path hoặc provider payload.
 
 ## DB telemetry: query events và cumulative threshold
 
@@ -207,7 +207,7 @@ DB::listen(function (QueryExecuted $query): void {
 **Khi dùng.** Dùng trong diagnostics, test query count hoặc sampling slow query. Redact bindings/PII, giới hạn volume và giải phóng listener nếu đăng ký động trong test.
 
 > [!NOTE]
-> Oracle là mỗi query phù hợp đều tạo một telemetry event, còn query dưới threshold không tạo cảnh báo; listener không được làm request fail vì logging exception.
+> Khi kiểm tra, mỗi query phù hợp đều tạo một telemetry event, còn query dưới threshold không tạo cảnh báo; listener không được làm request fail vì logging exception.
 
 #### `DB::whenQueryingForLongerThan(...)`
 
@@ -226,7 +226,7 @@ DB::whenQueryingForLongerThan(500, function ($connection, QueryExecuted $event):
 **Khi dùng.** Dùng để phát hiện request/job có DB budget vượt SLO. Kết hợp `DB::listen()` khi cần fingerprint từng query; không dùng callback này để chẩn đoán index hoặc đo toàn bộ latency HTTP.
 
 > [!WARNING]
-> Oracle cần phân biệt một query cuối chậm với cumulative budget đã vượt; log callback phải rate-limit/redact và không được query thêm database, nếu không telemetry tự làm tăng DB time.
+> Khi kiểm tra, phải phân biệt một query cuối chậm với cumulative budget đã vượt; log callback phải rate-limit/redact và không được query thêm database, nếu không telemetry tự làm tăng DB time.
 
 | Câu hỏi | Công cụ | Điều công cụ không chứng minh |
 | --- | --- | --- |
@@ -264,7 +264,7 @@ public function boot(): void
 **Khi dùng.** Dùng làm liveness probe mặc định; thêm dependency check tối thiểu cho readiness khi orchestration cần biết DB/broker có sẵn.
 
 > [!NOTE]
-> Oracle là probe trả 200 khi boot/dependency check thành công và lỗi khi check bắt buộc throw; không đưa exception detail, DSN hoặc credential vào response health.
+> Khi kiểm tra, probe trả 200 khi boot/dependency check thành công và lỗi khi check bắt buộc throw; không đưa exception detail, DSN hoặc credential vào response health.
 
 Probe này làm `/up` gần với **readiness** hơn: DB lỗi thì exception khiến probe thất bại. Nếu nền tảng cần **liveness** để quyết định restart process, chỉ kiểm tra app boot thường an toàn hơn; DB down không nhất thiết có nghĩa PHP process bị kẹt. Tránh check đồng bộ nhiều dependency chậm trên mọi probe: đặt timeout thấp, chỉ kiểm tra dependency thiết yếu, và để monitor có timeout/backoff để probe không khuếch đại sự cố. Không trả thông tin exception/credential ra response.
 
@@ -287,7 +287,25 @@ $billingUrl = env('BILLING_URL', 'https://billing.example.test');
 **Khi dùng.** Dùng trong config file để chuyển environment thành application config; không gọi trong controller/service để đọc secret động.
 
 > [!NOTE]
-> Oracle là cùng release cho kết quả ổn định sau `config:cache`; test riêng trường hợp `.env` thay đổi nhưng config artifact chưa rebuild để tránh chẩn đoán nhầm.
+> Khi kiểm tra, cùng release cho kết quả ổn định sau `config:cache`; test riêng trường hợp `.env` thay đổi nhưng config artifact chưa rebuild để tránh chẩn đoán nhầm.
+
+#### `Config::set(...)`
+
+```php
+$previous = config('services.billing.timeout');
+Config::set('services.billing.timeout', 1);
+$timeout = config('services.billing.timeout');
+Config::set('services.billing.timeout', $previous);
+
+// Output: repository config đổi trong process hiện tại rồi được khôi phục thủ công.
+```
+
+**Bản chất.** `Config::set()` mutate config repository trong memory; nó không ghi `.env`, không sửa config cache artifact và không lan sang process khác. Trong worker sống lâu, mutation tồn tại cho tới khi được reset hoặc worker bị recycle.
+
+**Khi dùng.** Dùng trong test, bootstrap có kiểm soát hoặc một scope runtime thật sự cần override. Với application code, đọc bằng `config()` và đưa environment vào config file; không set theo user/tenant trong singleton dùng chung.
+
+> [!WARNING]
+> Khi kiểm tra, request/job sau không nhìn thấy override của scope trước và config cache trên disk không đổi. Nếu test thay config mà không restore, các test sau có thể pass/fail phụ thuộc thứ tự chạy.
 
 #### `config()`
 
@@ -302,7 +320,7 @@ $timeout = config('services.billing.timeout', 3);
 **Khi dùng.** Dùng `config()` trong application code. Chỉ dùng `Config::set()` trong test/controlled bootstrap và reset state khi worker/test process sống lâu.
 
 > [!NOTE]
-> Oracle là `config()` đọc được giá trị đã cache còn `Config::set()` chỉ đổi repository trong process; worker lâu sống phải reset override sau test/request scope.
+> Khi kiểm tra, `config()` đọc được giá trị đã cache còn `Config::set()` chỉ đổi repository trong process; worker lâu sống phải reset override sau test/request scope.
 
 - Config tĩnh theo môi trường: `env()` trong config, application đọc bằng `config()`.
 - Cần tìm một request qua nhiều log: correlation ID allowlisted, propagation có kiểm soát.

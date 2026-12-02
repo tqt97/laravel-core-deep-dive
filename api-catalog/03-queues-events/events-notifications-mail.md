@@ -50,7 +50,7 @@ OrderPaid::dispatch($order);
 **Khi dùng.** Dùng cho registration động hoặc bootstrap mapping có chủ đích. Với listener cố định, ưu tiên discovery/provider convention để manifest deterministic; listener cần bất đồng bộ thì implement `ShouldQueue` riêng.
 
 > [!NOTE]
-> Oracle là một lần dispatch chỉ tạo một lần listener invocation dù provider được boot lại; listener phải nhận đúng event class. Không đăng ký mapping phụ thuộc request/user state, vì worker và HTTP process có lifecycle khác nhau.
+> Khi kiểm tra, một lần dispatch chỉ tạo một lần listener invocation dù provider được boot lại; listener phải nhận đúng event class. Không đăng ký mapping phụ thuộc request/user state, vì worker và HTTP process có lifecycle khác nhau.
 
 #### `OrderPaid::dispatch()`
 
@@ -78,7 +78,7 @@ Event::dispatch(new OrderPaid($order));
 **Khi dùng.** Dùng khi caller cần truyền event object đã cấu hình hoặc code đang làm việc qua dispatcher facade. Giữ event immutable và không nhét quyết định authorization/request state vào event.
 
 > [!NOTE]
-> Oracle là listener nhận đúng event object và số lần dispatch đúng invariant (thường là một lần); facade call thành công không chứng minh listener đã ACK. Nếu event phải đợi transaction, dùng `ShouldDispatchAfterCommit`/outbox thay vì đổi entrypoint.
+> Khi kiểm tra, listener nhận đúng event object và số lần dispatch đúng invariant (thường là một lần); facade call thành công không chứng minh listener đã ACK. Nếu event phải đợi transaction, dùng `ShouldDispatchAfterCommit`/outbox thay vì đổi entrypoint.
 
 #### `ShouldQueueAfterCommit`
 
@@ -99,7 +99,7 @@ final class UpdateSearchProjection implements ShouldQueueAfterCommit
 **Khi dùng.** Dùng cho projection/email/indexing đọc record vừa thay đổi. Nếu mất event sau commit là không chấp nhận được, cần transactional outbox và publisher retry.
 
 > [!IMPORTANT]
-> Oracle là rollback không enqueue listener, commit mới enqueue listener, còn crash sau commit vẫn để lộ khoảng trống DB đã commit nhưng queue chưa nhận. `ShouldQueueAfterCommit` chỉ điều chỉnh thời điểm enqueue; không biến database commit và queue publish thành một transaction chung.
+> Khi kiểm tra, rollback không enqueue listener, commit mới enqueue listener, còn crash sau commit vẫn để lộ khoảng trống DB đã commit nhưng queue chưa nhận. `ShouldQueueAfterCommit` chỉ điều chỉnh thời điểm enqueue; không biến database commit và queue publish thành một transaction chung.
 
 | API/cấu hình | Ý nghĩa | Giới hạn |
 | --- | --- | --- |
@@ -170,7 +170,23 @@ DB::transaction(fn () => OrderPaid::dispatch($order->id));
 **Khi dùng.** Dùng khi mọi listener của domain event đều không được nhìn thấy transaction chưa commit. Với event cần durable publication, kết hợp outbox vì DB commit và broker publish vẫn là hai hệ thống.
 
 > [!NOTE]
-> Oracle là event chỉ tồn tại sau commit nếu đó là contract đã chọn; rollback không được tạo projection/mail, còn listener sync/queued phải có outcome riêng. Nếu rollback vẫn cần audit, ghi compensating record/outbox thay vì trông chờ event đã bị bỏ.
+> Khi kiểm tra, event chỉ tồn tại sau commit nếu đó là contract đã chọn; rollback không được tạo projection/mail, còn listener sync/queued phải có outcome riêng. Nếu rollback vẫn cần audit, ghi compensating record/outbox thay vì trông chờ event đã bị bỏ.
+
+#### `Event::fake()`
+
+```php
+Event::fake([OrderPaid::class]);
+
+$service->markOrderPaid($order);
+// Output: OrderPaid bị chặn khỏi listener thật và được ghi lại trong fake dispatcher.
+```
+
+**Bản chất.** `Event::fake()` thay dispatcher thật bằng fake trong phạm vi test, nên event được ghi nhận nhưng listener không chạy. Nó không mô phỏng queue, broadcast, transaction commit hay provider side effect.
+
+**Khi dùng.** Dùng để cô lập orchestration của service và giới hạn event cần fake bằng allowlist. Khi muốn kiểm tra listener thật, dùng `fakeFor()`/`except()` có chọn lọc hoặc chạy handler ở test riêng.
+
+> [!NOTE]
+> Cài fake trước call path cần kiểm tra và assert cả nhánh listener không được gọi. Fake toàn bộ event rồi assert downstream là test sai tầng; cần tách assertion dispatch khỏi worker/provider integration test.
 
 #### `Event::assertDispatched(...)`
 
@@ -259,7 +275,7 @@ $user->saveQuietly();
 **Khi dùng.** Dùng khi caller đã tự thực hiện side effect/invalidation tương ứng và muốn tránh observer chạy lại. Đặt tên service/method rõ để suppression không bị dùng âm thầm.
 
 > [!NOTE]
-> Oracle là DB write vẫn hoàn tất dù observer không chạy, và constraint/rollback vẫn được xử lý như write bình thường. Không dùng để che một invariant mà observer đang bảo vệ; phải chuyển invariant đó xuống database hoặc application service.
+> Khi kiểm tra, DB write vẫn hoàn tất dù observer không chạy, và constraint/rollback vẫn được xử lý như write bình thường. Không dùng để che một invariant mà observer đang bảo vệ; phải chuyển invariant đó xuống database hoặc application service.
 
 #### `withoutEvents()`
 
@@ -343,7 +359,7 @@ public function via(object $notifiable): array
 **Khi dùng.** Dùng cho preference/eligibility đã được resolve từ server, ví dụ user chọn email hoặc SMS. Giữ method thuần và ổn định; không gọi provider hoặc mutate domain state trong lúc chọn channel.
 
 > [!WARNING]
-> Oracle là recipient A có `['mail', 'database']` còn recipient B có `['vonage']`, và failure của mail không được tự suy diễn là database notification cũng fail. Nếu channel selection phụ thuộc state thay đổi, ghi delivery plan/version để retry không gửi sai kênh.
+> Khi kiểm tra, recipient A có `['mail', 'database']` còn recipient B có `['vonage']`, và failure của mail không được tự suy diễn là database notification cũng fail. Nếu channel selection phụ thuộc state thay đổi, ghi delivery plan/version để retry không gửi sai kênh.
 
 #### `Notification::sendNow()`
 
@@ -388,7 +404,7 @@ public function viaConnections(): array
 **Khi dùng.** Dùng khi channel có backend/throughput khác nhau. Connection name phải là server configuration và worker phải chạy cùng topology.
 
 > [!NOTE]
-> Oracle là mail job mang connection `redis`, database notification mang connection `sync`; không được suy ra delivery từ metadata này. Connection đúng vẫn không chứng minh queue có worker hoặc channel delivery thành công.
+> Khi kiểm tra, mail job mang connection `redis`, database notification mang connection `sync`; không được suy ra delivery từ metadata này. Connection đúng vẫn không chứng minh queue có worker hoặc channel delivery thành công.
 
 #### `viaQueues()`
 
@@ -420,7 +436,7 @@ $user->notify((new InvoiceReady($invoice))
 **Khi dùng.** Dùng khi locale đã được resolve từ server/user preference. Không nhận locale tùy ý từ client nếu có thể gây template injection hoặc cross-tenant content.
 
 > [!NOTE]
-> Oracle là notification chọn locale override khi có giá trị, rồi fallback theo locale đã cấu hình khi không có override; queued notification vẫn phải giữ locale qua serialization. Locale đúng chỉ chọn nội dung ngôn ngữ, không chứng minh notification được gửi.
+> Khi kiểm tra, notification chọn locale override khi có giá trị, rồi fallback theo locale đã cấu hình khi không có override; queued notification vẫn phải giữ locale qua serialization. Locale đúng chỉ chọn nội dung ngôn ngữ, không chứng minh notification được gửi.
 
 #### `shouldSend()`
 
@@ -437,7 +453,7 @@ public function shouldSend(object $notifiable, string $channel): bool
 **Khi dùng.** Dùng để hủy notification đã stale như invoice void/unsubscribe. Ghi reason/metric khi trả false để phân biệt business veto với provider failure.
 
 > [!WARNING]
-> Oracle là notification stale bị veto ở đúng channel khi worker xử lý, nhưng hai job đồng thời vẫn có thể cùng vượt predicate. `shouldSend()` chỉ là business gate; cần delivery key/unique constraint/provider idempotency để chống gửi trùng.
+> Khi kiểm tra, notification stale bị veto ở đúng channel khi worker xử lý, nhưng hai job đồng thời vẫn có thể cùng vượt predicate. `shouldSend()` chỉ là business gate; cần delivery key/unique constraint/provider idempotency để chống gửi trùng.
 
 #### `NotificationSending`
 
@@ -504,7 +520,7 @@ final class InvoiceReady implements ShouldQueue
 **Khi dùng.** Dùng khi resource bị xóa thì notification không còn giá trị. Với compliance/audit, dùng failure path hoặc snapshot primitive rõ ràng.
 
 > [!WARNING]
-> Oracle là model missing làm queued notification bị bỏ theo policy, trong khi tenant scope sai hoặc retry policy không được nuốt thành success. “Đã xóa job” không phải “đã xử lý thành công”; cần metric để phân biệt dropped notification.
+> Khi kiểm tra, model missing làm queued notification bị bỏ theo policy, trong khi tenant scope sai hoặc retry policy không được nuốt thành success. “Đã xóa job” không phải “đã xử lý thành công”; cần metric để phân biệt dropped notification.
 
 #### `Notification::fake()`
 
@@ -519,7 +535,7 @@ $user->notify(new InvoiceReady($invoice));
 **Khi dùng.** Dùng unit/feature test cho routing và payload. Dùng sandbox/contract test riêng cho mail/SMS/push provider.
 
 > [!NOTE]
-> Oracle là fake được cài trước action, notification được ghi vào fake khi orchestration chạy, còn provider thật không nhận request. Nhánh `shouldSend()` false và delivery/retry phải có test riêng; fake pass không phải delivery proof.
+> Khi kiểm tra, fake được cài trước action, notification được ghi vào fake khi orchestration chạy, còn provider thật không nhận request. Nhánh `shouldSend()` false và delivery/retry phải có test riêng; fake pass không phải delivery proof.
 
 #### `Notification::assertSentTo(...)`
 
@@ -562,7 +578,7 @@ Mail::to($user->email)
 **Khi dùng.** Dùng khi các địa chỉ thực sự thuộc cùng email intent và có quyền xem cùng nội dung. Nếu mỗi recipient có consent, locale hoặc retry policy khác nhau, tách thành notification/channel delivery riêng.
 
 > [!WARNING]
-> Oracle là `to`, `cc`, header và rendered content không làm lộ dữ liệu cho người không có quyền; provider có thể accept một phần recipient rồi timeout. Không dùng `cc()` để mô phỏng fan-out có policy độc lập hoặc gửi dữ liệu tenant chéo.
+> Khi kiểm tra, `to`, `cc`, header và rendered content không làm lộ dữ liệu cho người không có quyền; provider có thể accept một phần recipient rồi timeout. Không dùng `cc()` để mô phỏng fan-out có policy độc lập hoặc gửi dữ liệu tenant chéo.
 
 #### `Mail::to(...)->send($mailable)`
 
@@ -576,7 +592,7 @@ Mail::to($user->email)->send(new InvoiceReady($invoice));
 **Khi dùng.** Chỉ dùng cho flow nhỏ có deadline đủ rộng. Email nghiệp vụ thường nên queue để tách latency và retry khỏi HTTP request.
 
 > [!NOTE]
-> Oracle là `send()` truyền exception/timeout về caller, nhưng timeout sau khi provider nhận vẫn là trạng thái không chắc chắn và có thể retry trùng. Không log rendered body/header chứa PII hoặc secret.
+> Khi kiểm tra, `send()` truyền exception/timeout về caller, nhưng timeout sau khi provider nhận vẫn là trạng thái không chắc chắn và có thể retry trùng. Không log rendered body/header chứa PII hoặc secret.
 
 #### `Mail::to(...)->queue($mailable)`
 
@@ -621,7 +637,7 @@ public function withSymfonyMessage(Email $message): void
 **Khi dùng.** Dùng cho provider header/correlation ID khi API Mailable cấp cao không đủ. Giữ value server-controlled và test cả queued rendering.
 
 > [!WARNING]
-> Oracle là header xuất hiện đúng trên Symfony message cả ở sync và queued rendering, không bị trùng khi retry render. Không đưa token/PII dư thừa vào header và không dùng transport hook để thực hiện domain mutation hoặc retry send.
+> Khi kiểm tra, header xuất hiện đúng trên Symfony message cả ở sync và queued rendering, không bị trùng khi retry render. Không đưa token/PII dư thừa vào header và không dùng transport hook để thực hiện domain mutation hoặc retry send.
 
 #### `Mail::fake()`
 
@@ -636,7 +652,7 @@ $service->sendInvoice($invoice);
 **Khi dùng.** Dùng feature test cho recipient, queue và mailable class; thêm provider sandbox/contract test cho MIME, attachment và auth.
 
 > [!NOTE]
-> Oracle là `Mail::fake()` phải được gọi trước action; `queue()` chỉ làm tăng queued fake, `send()` chỉ làm tăng sent fake, còn recipient/delay phải được assert riêng. Attachment MIME, auth provider và timeout sau khi provider nhận phải test ở sandbox.
+> Khi kiểm tra, `Mail::fake()` phải được gọi trước action; `queue()` chỉ làm tăng queued fake, `send()` chỉ làm tăng sent fake, còn recipient/delay phải được assert riêng. Attachment MIME, auth provider và timeout sau khi provider nhận phải test ở sandbox.
 
 | API | Kết quả/hành vi | Chọn khi |
 | --- | --- | --- |

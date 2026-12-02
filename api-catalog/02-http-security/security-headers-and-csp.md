@@ -266,7 +266,7 @@ return $next($request)->withHeaders([
 ## Lưu ý khi sử dụng
 
 > [!WARNING]
-> Security header là defense-in-depth, không thay escaping, authorization, TLS hoặc cookie policy.
+> Nếu response vẫn chứa HTML chưa escape, cho phép origin tùy ý, chạy sau TLS termination sai hoặc cache nhầm theo tenant, security header không cứu được boundary đó. Kiểm tra header cuối ở edge và test cả response thành công, redirect lẫn exception; vẫn giữ escaping, authorization, TLS và cookie policy riêng.
 
 ## Tham khảo
 

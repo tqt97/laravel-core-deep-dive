@@ -40,32 +40,50 @@
 
 ## Attribute casts
 
-#### `array` và `AsArrayObject`
+#### `array`
 
 ```php
 protected function casts(): array
 {
     return [
         'metadata' => 'array',
-        'options' => AsArrayObject::class,
     ];
 }
 
 $order->metadata = ['source' => 'import'];
-$order->options['priority'] = 'high';
 $order->save();
-// Output: metadata đọc về array; options đọc về AsArrayObject và dirty state được theo dõi.
+// Output: metadata đọc về array và được serialize lại thành JSON khi lưu.
 ```
 
-**Bản chất.** Cast `array` giải mã JSON thành array PHP. `AsArrayObject` giữ object mutable để thay đổi phần tử có thể được Eloquent nhận diện khi lưu.
+**Bản chất.** Cast `array` giải mã JSON thành array PHP và serialize array về JSON khi ghi. Nó không biến nested mutation thành một object có API mutable riêng.
 
-**Khi dùng.** Chọn `array` cho payload đọc/ghi đơn giản; chọn `AsArrayObject` khi code cần mutate nested key mà không muốn gán lại toàn bộ attribute.
+**Khi dùng.** Chọn `array` cho payload đọc/ghi đơn giản và khi có thể gán lại toàn bộ attribute sau khi biến đổi.
 
 > [!NOTE]
-> Oracle: mutate nested key rồi `save()` phải tạo JSON mới đúng; SQL `NULL`, JSON `null` và key không tồn tại phải có assertion riêng nếu API expose ba trạng thái này.
+> Nếu code mutate nested value trực tiếp, hãy kiểm tra dirty state sau đó; với invariant SQL `NULL`, JSON `null` và key không tồn tại, cần assertion riêng cho từng trạng thái.
 
 > [!WARNING]
 > JSON `null` và SQL `NULL` không luôn có cùng semantics. Chốt representation trước khi dùng `whereNull`, unique index hoặc partial index.
+
+#### `AsArrayObject`
+
+```php
+protected function casts(): array
+{
+    return ['options' => AsArrayObject::class];
+}
+
+$order->options['priority'] = 'high';
+$order->save();
+// Output: options được hydrate thành ArrayObject; nested mutation được Eloquent theo dõi để serialize khi lưu.
+```
+
+**Bản chất.** `AsArrayObject` bọc JSON array trong object mutable, phù hợp với thao tác thay đổi từng key mà không cần tạo lại toàn bộ array. Nó vẫn lưu dữ liệu theo JSON, không phải một value object domain tự validate.
+
+**Khi dùng.** Dùng khi cần cú pháp mutation trực tiếp và dirty tracking cho nested value; dùng `array` nếu muốn boundary dữ liệu thuần PHP rõ ràng hơn.
+
+> [!NOTE]
+> Sau `$model->options['key'] = $value`, cần kiểm tra cả `isDirty('options')` trước save và JSON đọc lại sau save; nếu không cần mutation trực tiếp, `array` ít gây nhầm hơn.
 
 #### `AsCollection`
 
@@ -243,7 +261,7 @@ $posts = Post::query()
 
 ## Global scope
 
-#### `withoutGlobalScope` và `withoutGlobalScopes`
+#### `withoutGlobalScope`
 
 ```php
 $allTenants = Post::withoutGlobalScope(TenantScope::class)
@@ -252,12 +270,28 @@ $allTenants = Post::withoutGlobalScope(TenantScope::class)
 // Output: query bypass TenantScope; caller chịu trách nhiệm authorization và tenant boundary.
 ```
 
-**Bản chất.** API loại bỏ một hoặc nhiều global scope khỏi Builder hiện tại. Nó không xóa scope khỏi model và không khôi phục authorization.
+**Bản chất.** API loại bỏ một global scope được chỉ định khỏi Builder hiện tại. Nó không xóa scope khỏi model và không khôi phục authorization.
 
-**Khi dùng.** Chỉ dùng trong maintenance/admin flow đã authorize, kèm điều kiện bổ sung và audit reason rõ ràng.
+**Khi dùng.** Dùng khi chỉ cần bỏ một constraint cụ thể, ví dụ đọc row qua `TenantScope`; giữ các global scope khác còn hiệu lực.
 
 > [!WARNING]
-> Đây là escape hatch bảo mật. Không expose `withoutGlobalScope(s)` trực tiếp qua request parameter.
+> Đây là escape hatch bảo mật. Không expose tên scope trực tiếp qua request parameter; assertion phải chứng minh tenant/policy được kiểm tra ở lớp use case.
+
+#### `withoutGlobalScopes`
+
+```php
+$records = Post::withoutGlobalScopes()
+    ->where('status', 'archived')
+    ->get();
+// Output: mọi global scope của Post bị bỏ trong Builder này; không thay đổi định nghĩa model.
+```
+
+**Bản chất.** `withoutGlobalScopes()` tạo query bỏ toàn bộ global scope; biến thể nhận danh sách scope cho phép bỏ một tập scope cụ thể. Đây là khác biệt về phạm vi bypass, không chỉ là alias của `withoutGlobalScope()`.
+
+**Khi dùng.** Chỉ dùng cho maintenance/reconciliation đã authorize khi cần nhìn toàn bộ dữ liệu; nếu chỉ bypass một scope, ưu tiên `withoutGlobalScope()` để giảm blast radius.
+
+> [!WARNING]
+> Nếu kết quả đi vào response hoặc bulk write, phải log reason và tenant/policy context; query thành công không chứng minh record được phép lộ ra ngoài.
 
 ## Soft delete
 

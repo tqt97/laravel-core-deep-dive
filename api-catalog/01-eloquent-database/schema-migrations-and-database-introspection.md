@@ -79,21 +79,37 @@ Không sửa migration đã chạy ở environment dùng chung để “đồng 
 ## `Schema::hasTable/hasColumn` và idempotency
 
 
-#### `Schema::hasTable/hasColumn`
+#### `Schema::hasTable`
+
+```php
+if (Schema::hasTable('legacy_orders')) {
+    // Chỉ chạy nhánh tương thích khi table tồn tại.
+}
+// Output: bool; check table trên connection hiện tại, không thay migration version.
+```
+
+**Bản chất.** `hasTable()` đọc metadata hiện tại của connection và trả boolean; nó không biết migration history hoặc trạng thái các connection khác.
+
+**Khi dùng.** Dùng trong compatibility check hoặc tooling có chủ đích; không dùng mỗi request để quyết định schema application.
+
+> [!WARNING]
+> Check-then-create chạy đồng thời trên hai deploy runner vẫn có race; migration phải có lock/owner/version rõ và xử lý duplicate object thay vì coi boolean check là atomic.
+
+#### `Schema::hasColumn`
 
 ```php
 if (Schema::hasColumn('users', 'timezone')) {
-    // Chỉ chạy nhánh tương thích khi column tồn tại.
+    // Chạy nhánh tương thích khi column đã tồn tại.
 }
-// Output: bool; check này là runtime introspection, không thay migration version.
+// Output: bool; check column trên connection hiện tại.
 ```
 
-**Bản chất.** `hasTable/hasColumn` đọc metadata hiện tại của connection và trả boolean; nó không biết migration history hoặc trạng thái các connection khác.
+**Bản chất.** `hasColumn()` kiểm tra metadata của một column hiện hữu, nhưng không chứng minh kiểu, index, nullability hay migration đã hoàn tất trên mọi node.
 
-**Khi dùng.** Dùng trong compatibility check/tooling có chủ đích; không truy vấn metadata mỗi request để quyết định schema.
+**Khi dùng.** Dùng cho code chuyển tiếp hoặc tooling repair; với migration bình thường, versioned migration vẫn là nguồn sự thật.
 
-> [!WARNING]
-> Oracle: check-then-create chạy đồng thời trên hai deploy runner vẫn có race; migration phải có lock/owner/version rõ và xử lý duplicate object thay vì coi boolean check là atomic.
+> [!NOTE]
+> `true` chỉ nói column tồn tại. Nếu code phụ thuộc type/default/index, phải introspect hoặc assert thêm các thuộc tính đó thay vì coi check này là compatibility proof.
 
 
 
@@ -139,21 +155,39 @@ Thay đổi breaking trên dữ liệu lớn nên tách deploy:
 ## DB-specific DDL và Schema facade
 
 
-#### `Schema::create/table`
+#### `Schema::create`
+
+```php
+Schema::create('users', function (Blueprint $table): void {
+    $table->id();
+    $table->string('timezone')->nullable();
+});
+// Output: migration tạo table users; rollback/lock DDL phải được kiểm chứng riêng theo engine.
+```
+
+**Bản chất.** `Schema::create()` phát DDL tạo table qua grammar của connection; lock, implicit commit và rollback phụ thuộc engine.
+
+**Khi dùng.** Dùng cho migration có expand/contract; không gộp breaking DDL với deploy code chưa tương thích.
+
+> [!NOTE]
+> Table mới có thể chưa được code cũ biết tới, nhưng index/FK trong cùng migration vẫn có thể giữ lock; kiểm tra SQL và thời gian chạy trên kích thước dữ liệu dự kiến.
+
+
+#### `Schema::table`
 
 ```php
 Schema::table('users', function (Blueprint $table): void {
     $table->string('timezone')->nullable();
 });
-// Output: migration thay đổi schema; rollback/lock DDL phải được kiểm chứng riêng theo engine và kích thước bảng.
+// Output: table users được alter; DDL lock và backward compatibility phụ thuộc engine.
 ```
 
-**Bản chất.** `Schema::create/table` phát lệnh DDL qua grammar của connection; lock, implicit commit và rollback phụ thuộc engine.
+**Bản chất.** `Schema::table()` alter một table hiện hữu thông qua Blueprint. Khác `Schema::create()`, nó phải tương thích với dữ liệu và code đang chạy trên table đó.
 
-**Khi dùng.** Dùng cho migration có expand/contract; không gộp breaking DDL với deploy code chưa tương thích.
+**Khi dùng.** Dùng cho migration expand/contract; tách column/index nullable khỏi bước contract nếu bảng lớn hoặc deploy rolling.
 
-> [!NOTE]
-> `Schema::create/table` có thể giữ DDL lock hoặc implicit commit tùy engine; migration phải chạy được trong lúc code cũ và code mới cùng tồn tại.
+> [!WARNING]
+> `Schema::table()` không tự làm thay đổi an toàn không lock. DDL có thể scan/rewrite table hoặc block request; migration phải có kế hoạch lock và rollback riêng.
 
 
 #### `Blueprint::foreignId()->constrained()`
@@ -215,7 +249,7 @@ Schema::withoutForeignKeyConstraints(function (): void {
 **Khi dùng.** Dùng trong callback ngắn có rollback/audit; việc tắt FK không tắt validation domain.
 
 > [!NOTE]
-> Exception trong callback không tự sửa dữ liệu đã ghi; dùng transaction/cleanup phù hợp engine.
+> Exception trong callback không tự hoàn tác dữ liệu đã ghi nếu engine không rollback thao tác đó. Test orphan/integrity sau callback và chọn transaction hoặc cleanup compensation theo engine thực tế.
 
 
 #### `Schema::getIndexes()`
@@ -230,7 +264,7 @@ $indexes = Schema::getIndexes('users');
 **Khi dùng.** Dùng cho audit/repair hoặc migration guard; normalize metadata theo driver trước khi so sánh.
 
 > [!NOTE]
-> Oracle: cùng một index có thể khác tên/option giữa MySQL và PostgreSQL; tooling phải compare semantic columns/uniqueness, không compare raw metadata JSON.
+> Cùng một index có thể khác tên/option giữa MySQL và PostgreSQL; tooling phải so sánh columns/uniqueness theo semantics, không so sánh raw metadata JSON.
 
 > [!NOTE]
 > Metadata index khác shape giữa driver; normalize field cần dùng trước khi so sánh.
@@ -280,6 +314,21 @@ Không chạy `disableForeignKeyConstraints()` cho convenience trên production.
 > [!NOTE]
 > Idempotence check theo tên index có thể khác engine; kiểm tra cả columns nếu migration yêu cầu.
 
+
+#### `Schema::hasForeignKey()`
+
+```php
+$exists = Schema::hasForeignKey('orders', 'orders_user_id_foreign');
+// Output: bool; kết quả chỉ phản ánh constraint trên connection hiện tại.
+```
+
+**Bản chất.** `hasForeignKey()` kiểm tra foreign key theo tên hoặc columns tùy contract của framework/driver; nó không xác định migration owner hay tính hợp lệ của mọi row hiện tại.
+
+**Khi dùng.** Dùng trong migration guard hoặc drift tooling đã normalize metadata; không dùng boolean này như lock atomic trước khi tạo constraint.
+
+> [!WARNING]
+> Hai runner có thể cùng thấy `false` rồi cùng tạo constraint. Migration runner phải có lock/ownership và phải xử lý duplicate-object error theo engine.
+
 ### PostgreSQL transaction pooler và kết nối direct
 
 Laravel 13 hỗ trợ `pooled => true` cho PostgreSQL qua pooler transaction-mode như PgBouncer, RDS Proxy hoặc Neon. Framework tự bật emulated prepares cho pooled connection. Cấu hình `direct` khi migrations/schema dump/restore hoặc maintenance cần session/DDL semantics của kết nối thẳng:
@@ -314,20 +363,50 @@ Seeders là công cụ tạo baseline/demo/test data, không phải migration sc
 ## Chọn nhanh
 
 
-#### `Schema::get*`
+#### `Schema::getColumnListing()`
+
+```php
+$columns = Schema::getColumnListing('orders');
+// Output: danh sách tên column theo connection; không bao gồm đầy đủ type/default/index metadata.
+```
+
+**Bản chất.** `getColumnListing()` chỉ trả tên column của table. Nó phù hợp để biết field có tồn tại theo tên, không phải để so sánh đầy đủ schema contract.
+
+**Khi dùng.** Dùng cho tooling nhẹ hoặc compatibility check; dùng `getColumns()` khi cần type/nullability/default.
+
+> [!NOTE]
+> So sánh danh sách tên không phát hiện đổi type, collation, generated expression hoặc index. Drift checker phải chọn API metadata tương ứng với invariant cần kiểm tra.
+
+
+#### `Schema::getColumns()`
+
+```php
+$columns = Schema::getColumns('orders');
+// Output: metadata column theo grammar/driver; field và shape cần normalize trước khi compare.
+```
+
+**Bản chất.** `getColumns()` đọc metadata chi tiết hơn listing, nhưng return shape vẫn phụ thuộc driver và quyền introspection.
+
+**Khi dùng.** Dùng để audit type/nullability/default hoặc sinh báo cáo drift; không dùng raw metadata làm contract portable giữa MySQL và PostgreSQL.
+
+> [!NOTE]
+> Hãy chuẩn hóa tên, type và nullability theo driver trước khi diff; khác biệt format không đồng nghĩa schema behavior khác.
+
+
+#### `Schema::getTables()` và `Schema::getViews()`
 
 ```php
 $tables = Schema::getTables();
-$indexes = Schema::getIndexes('orders');
-// Output: metadata theo driver; shape/index options cần được kiểm tra trên engine mục tiêu.
+$views = Schema::getViews();
+// Output: metadata table/view theo connection; không phải migration manifest.
 ```
 
-**Bản chất.** Nhóm `Schema::get*` là introspection connection-scoped; kết quả phụ thuộc grammar và quyền metadata của database.
+**Bản chất.** `getTables()` và `getViews()` liệt kê object schema hiện tại; kết quả phụ thuộc grammar, database user và naming rules của driver.
 
-**Khi dùng.** Dùng trong migration tooling/health check có kiểm soát; tránh gọi mỗi request hoặc suy luận portability từ SQLite.
+**Khi dùng.** Dùng trong tooling/health check có kiểm soát để phát hiện object ngoài manifest; không gọi mỗi request hoặc suy luận portability từ SQLite.
 
 > [!NOTE]
-> Return shape và index metadata phụ thuộc grammar/driver; test trên MySQL/PostgreSQL thật nếu tooling phụ thuộc field cụ thể.
+> Danh sách object không cho biết object được migration nào sở hữu. Drift tool phải đối chiếu manifest/version và báo cáo trước khi sửa production.
 
 - Invariant dữ liệu: constraint DB trước, validation sau để đưa lỗi thân thiện.
 - Thay đổi bảng lớn: expand/backfill/contract, không chạy data migration nặng trong deploy lock.

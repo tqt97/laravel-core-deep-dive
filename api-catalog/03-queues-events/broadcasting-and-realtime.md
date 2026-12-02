@@ -242,7 +242,7 @@ final class ProductPriceChanged implements ShouldBroadcast
 **Khi dùng.** Dùng để cố định routing cho nhóm broadcast có SLO riêng. Đặt queue server-side và theo dõi queue age/worker capacity.
 
 > [!NOTE]
-> Oracle nên kiểm tra hai dispatch: dispatch mặc định mang queue `realtime`, còn `onQueue('urgent')` override được queue attribute. Queue `realtime` có thể hết worker trong khi event vẫn enqueue thành công; cần alert queue age.
+> Khi kiểm tra, nên kiểm tra hai dispatch: dispatch mặc định mang queue `realtime`, còn `onQueue('urgent')` override được queue attribute. Queue `realtime` có thể hết worker trong khi event vẫn enqueue thành công; cần alert queue age.
 
 #### `#[Connection(...)]`
 
@@ -260,7 +260,7 @@ final class ProductPriceChanged implements ShouldBroadcast
 **Khi dùng.** Dùng khi realtime workload cần backend/region riêng. Cấu hình connection server-side và kiểm tra worker, `retry_after`, visibility timeout cùng provider latency.
 
 > [!WARNING]
-> Oracle nên kiểm tra connection trong payload/queue inspection và chạy worker đúng connection đó. Sai connection thường không làm dispatch throw ngay nhưng job sẽ nằm ở backend mà worker hiện tại không đọc.
+> Khi kiểm tra, nên kiểm tra connection trong payload/queue inspection và chạy worker đúng connection đó. Sai connection thường không làm dispatch throw ngay nhưng job sẽ nằm ở backend mà worker hiện tại không đọc.
 
 - `ShouldBroadcast`: queued broadcast; phù hợp không chặn HTTP response, nhưng cần worker/queue vận hành. Cấu hình queue `after_commit` hoặc `ShouldDispatchAfterCommit` để client không nhận state chưa commit.
 - `ShouldBroadcastNow`: gửi đồng bộ trong request/process. Dễ làm tăng latency và làm lỗi broadcast ảnh hưởng luồng gọi; chỉ chọn khi thật sự cần semantics này.

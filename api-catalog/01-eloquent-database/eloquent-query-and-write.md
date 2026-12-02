@@ -62,7 +62,7 @@ $user = User::query()->find($id);
 **Khi dùng.** Dùng khi missing là kết quả hợp lệ của lookup; nếu endpoint bắt buộc resource, chọn findOrFail() và scope tenant trước đó.
 
 > [!NOTE]
-> `find()` chỉ dùng primary key; nếu cần tenant/status scope, thêm điều kiện trước terminal lookup.
+> `find()` chỉ dùng primary key; test tenant khác hoặc row soft-deleted để chứng minh việc thêm scope trước terminal lookup là bắt buộc. Record tồn tại không đồng nghĩa caller được phép đọc.
 
 
 #### `findOrFail()`
@@ -138,7 +138,7 @@ $draft->fill(['title' => $title])->save();
 
 **Bản chất.** `firstOrNew()` trả model đã tìm thấy hoặc một instance mới chưa persist; nó không tự INSERT và không tự giải quyết race giữa hai lookup.
 
-**Khi dùng.** Dùng cho form draft hoặc flow cần thay đổi nhiều field trước insert. Oracle: sau `firstOrNew()` phải phân biệt `exists=false` với row đã tìm thấy; unique constraint và conflict handling vẫn bắt buộc khi save chạy đồng thời.
+**Khi dùng.** Dùng cho form draft hoặc flow cần thay đổi nhiều field trước insert. Sau `firstOrNew()` phải phân biệt `exists=false` với row đã tìm thấy; unique constraint và conflict handling vẫn bắt buộc khi save chạy đồng thời.
 
 > [!NOTE]
 > `firstOrNew()` chỉ trả instance chưa lưu khi thiếu row; hai request vẫn có thể cùng thấy thiếu, nên unique index và xử lý conflict vẫn bắt buộc.
@@ -204,7 +204,7 @@ $receipt = WebhookReceipt::query()->createOrFirst(
 Không nhầm `createOrFirst` với `createOrFail`: đây không phải hai cách viết tương đương.
 
 > [!NOTE]
-> Oracle là concurrent insert cùng business key chỉ tạo một row và request còn lại đọc đúng row đó; conflict từ index khác, deadlock hoặc lỗi connection phải được ném ra thay vì bị coi là duplicate hợp lệ.
+> Khi kiểm tra, concurrent insert cùng business key chỉ tạo một row và request còn lại đọc đúng row đó; conflict từ index khác, deadlock hoặc lỗi connection phải được ném ra thay vì bị coi là duplicate hợp lệ.
 
 ## `updateOrCreate()` và `upsert()`
 
@@ -290,19 +290,34 @@ $affected = User::query()
 ## `createOrFail()` — đính chính tên hàm
 
 
-#### `create()` và `createOrFail()`
+#### `create()`
 
 ```php
 $user = User::create(['name' => $name]);
-// Output: User đã lưu hoặc exception từ validation/database; không có API createOrFail chuẩn.
+// Output: User đã được persist hoặc exception từ mass-assignment/database lifecycle.
 ```
 
-**Bản chất.** `createOrFail()` **không phải API chuẩn của Eloquent Model/Builder** trong Laravel 12/13. API thật là `create()`: nó mass-assign attributes, instantiate model và gọi save qua Eloquent lifecycle; lỗi database/constraint có thể phát sinh exception theo nguyên nhân.
+**Bản chất.** `create()` mass-assign attributes, instantiate model và gọi save qua Eloquent lifecycle. Kết quả là model đã tồn tại hoặc exception theo nguyên nhân; đây không phải transaction boundary cho các ghi liên quan.
 
-**Khi dùng.** Không dùng như API thật: Laravel không có createOrFail() chuẩn; dùng create() và xử lý exception theo nguyên nhân.
+**Khi dùng.** Dùng khi cần tạo một model qua mass-assignment và muốn events/casts/accessors chạy như persistence thông thường; dùng `fill()` + `saveOrFail()` nếu cần biểu đạt rõ failure contract.
 
 > [!NOTE]
-> `createOrFail()` không phải method Eloquent chuẩn; đừng tự định nghĩa tên này rồi suy ra semantics transaction. `create()` vẫn chịu mass-assignment, nên attributes ngoài `$fillable` có thể bị discard/throw tùy strictness.
+> `create()` vẫn chịu mass-assignment, nên attributes ngoài `$fillable` có thể bị discard/throw tùy strictness. Assertion phải kiểm tra cả row được tạo và event/observer side effect nếu workflow phụ thuộc chúng.
+
+#### `createOrFail()` (không có trong Eloquent chuẩn)
+
+```php
+// Không có lời gọi Laravel chuẩn tương ứng:
+$user = User::createOrFail(['name' => $name]);
+// Output: lỗi method not found nếu ứng dụng không tự định nghĩa macro/method này.
+```
+
+**Bản chất.** `createOrFail()` không phải API chuẩn của Eloquent Model/Builder trong Laravel 13. Tên này chỉ có ý nghĩa nếu codebase tự định nghĩa macro, trait hoặc wrapper riêng.
+
+**Khi dùng.** Không dùng tên này trong tài liệu/framework contract; nếu project có wrapper, phải dẫn link tới implementation và mô tả transaction/event semantics của wrapper đó, không suy ra từ tên method.
+
+> [!WARNING]
+> Một helper tự đặt tên `createOrFail()` có thể mở transaction hoặc nuốt exception khác nhau. Test trực tiếp implementation của project trước khi thay thế bằng `create()` hoặc `saveOrFail()`.
 
 #### `saveOrFail()`, `updateOrFail()`, `deleteOrFail()`
 
@@ -356,6 +371,9 @@ $order = DB::transaction(function () use ($payload): Order {
 
 **Khi dùng.** Closure rollback khi ném lỗi; retry có thể chạy lại toàn bộ closure.
 
+> [!WARNING]
+> `attempts: 3` có thể chạy lại toàn bộ closure sau deadlock/serialization failure. Không gọi payment, gửi email hoặc ghi file không idempotent bên trong; ghi intent vào DB rồi xử lý sau commit.
+
 
 
 Transaction gom các query trên cùng connection thành một đơn vị commit/rollback. Nếu closure ném exception, Laravel rollback rồi ném tiếp; nếu thành công, Laravel commit. `attempts` là tổng số lần chạy transaction tối đa, gồm lần đầu; `attempts: 3` cho tối đa hai lần chạy lại nếu deadlock:
@@ -374,8 +392,42 @@ Các lưu ý vận hành:
 
 Với orchestration thủ công, `DB::beginTransaction()`, `commit()` và `rollBack()` hữu ích khi cần điều khiển ranh giới thấp hơn, nhưng phải đảm bảo rollback trên mọi nhánh lỗi. Closure `transaction()` thường dễ đọc và an toàn hơn.
 
+#### `DB::afterCommit($callback)`
+
+```php
+DB::transaction(function () use ($order): void {
+    $order->save();
+    DB::afterCommit(fn () => PublishOrderChanged::dispatch($order->getKey()));
+});
+// Output: callback chỉ được gọi sau commit thành công; rollback thì callback không chạy.
+```
+
+**Bản chất.** `afterCommit()` đăng ký callback gắn với transaction hiện hành. Callback chạy sau khi database commit, nên lỗi bên trong callback không thể rollback transaction đã hoàn tất.
+
+**Khi dùng.** Dùng để phát signal/cache invalidation sau commit; dùng outbox khi cần durability/retry độc lập thay vì coi callback là exactly-once delivery.
+
+> [!IMPORTANT]
+> Đăng ký callback ngoài transaction không tạo guarantee “sau commit”. Test cả commit và exception/rollback, đồng thời kiểm tra callback không được phát khi transaction bị rollback.
+
+#### `DB::afterRollBack($callback)`
+
+```php
+DB::transaction(function (): void {
+    DB::afterRollBack(fn () => logger()->notice('transaction rolled back'));
+    throw new RuntimeException('abort');
+});
+// Output: callback rollback được gọi khi transaction thất bại; dữ liệu đã commit trước đó không bị hoàn tác.
+```
+
+**Bản chất.** `afterRollBack()` đăng ký cleanup/notification cho transaction scope hiện hành khi rollback xảy ra. Nó không phải compensation cho side effect đã gửi ra ngoài database.
+
+**Khi dùng.** Dùng để dọn state tạm trong process hoặc phát metric rollback; không dùng để “undo” email, HTTP request hoặc file đã ghi.
+
+> [!WARNING]
+> Cleanup callback có thể chạy trong failure path và bản thân nó có thể lỗi; giữ callback nhỏ, idempotent và không chứa side effect không thể retry.
+
 > [!NOTE]
-> `attempts` chỉ nên xử lý deadlock/serialization failure. Oracle là cùng transaction replay không tạo thêm row, event hoặc provider call; side effect phải nằm sau commit/outbox.
+> `attempts` chỉ nên xử lý deadlock/serialization failure. Khi kiểm tra, cùng transaction replay không tạo thêm row, event hoặc provider call; side effect phải nằm sau commit/outbox.
 
 ### Short-hand điều kiện của Builder
 
@@ -384,12 +436,77 @@ Với orchestration thủ công, `DB::beginTransaction()`, `commit()` và `rollB
 - `whereKey($id)`/`whereKey([...])` lọc theo primary key mà model khai báo, hữu ích khi model không dùng cột `id` mặc định. Nó không thay authorization hoặc tenant scope.
 - Callback nhận Builder hiện tại và có thể trả Builder để tiếp tục chain. Dùng `when()` cho filter tùy chọn; với điều kiện phức tạp hoặc cần phân nhánh nhiều bước, `if` tường minh thường dễ debug hơn.
 
+#### `when($value, $callback, $default)`
+
+```php
+$query = User::query()->when(
+    $term !== null,
+    fn ($query) => $query->whereLike('name', "%{$term}%"),
+);
+// Output: callback filter chỉ chạy khi điều kiện boolean là true; Builder vẫn được trả để chain tiếp.
+```
+
+**Bản chất.** `when()` chọn callback chính hoặc callback mặc định theo truthiness của `$value`, rồi trả tiếp giá trị do callback trả về. Nó không tự validate input và không biến identifier động thành an toàn.
+
+**Khi dùng.** Dùng cho filter tùy chọn đơn giản; dùng `if` khi nhánh có side effect, nhiều bước hoặc cần kiểm soát kiểu trả về rõ hơn.
+
+> [!NOTE]
+> `0`, `'0'` và chuỗi rỗng là falsey. Nếu đó là input hợp lệ, truyền điều kiện tường minh như `$term !== null` và viết test cho cả null/empty/zero.
+
+#### `unless($value, $callback, $default)`
+
+```php
+$query = User::query()->unless(
+    $includeInactive,
+    fn ($query) => $query->where('active', true),
+);
+// Output: filter active được thêm khi $includeInactive là falsey.
+```
+
+**Bản chất.** `unless()` là nhánh ngược của `when()`: callback chính chạy khi value falsey. Semantics truthiness vẫn là của PHP và callback vẫn có thể làm thay đổi kiểu chain.
+
+**Khi dùng.** Dùng khi điều kiện phủ định giúp câu query dễ đọc; dùng `when()` nếu phủ định làm người đọc khó xác định nhánh nào được áp dụng.
+
+> [!NOTE]
+> Assertion nên kiểm tra hai giá trị true/false và một giá trị falsey dễ nhầm như `0`; không dùng tên method để suy ra “false” theo strict boolean.
+
+#### `whereKey($id)`
+
+```php
+$users = User::query()->whereKey([$firstId, $secondId])->get();
+// Output: query dùng primary key do model khai báo, kể cả khi key không tên `id`.
+```
+
+**Bản chất.** `whereKey()` xây predicate theo primary key của model và nhận một key hoặc danh sách key. Nó không thêm tenant scope, authorization hoặc uniqueness guarantee.
+
+**Khi dùng.** Dùng khi model có custom primary key hoặc muốn tránh hard-code tên cột; thêm policy/tenant predicate ở cùng query boundary.
+
+> [!WARNING]
+> `whereKey()` chỉ chứng minh record khớp primary key. Endpoint vẫn phải authorize từng record và không được coi việc key tồn tại là quyền truy cập.
+
 ## Đọc sau khi ghi khi dùng read replica
 
 Trong read/write split, replica có replication lag. Vừa ghi primary rồi đọc replica có thể thấy dữ liệu cũ. Laravel 13 có hai mức xử lý:
 
+#### `usingWritePdo()`
 
-- `usingWritePdo($callback)` tạm buộc query đọc trong callback đi qua write PDO rồi khôi phục read preference trước đó, kể cả callback ném exception. Dùng cho một critical read nhỏ.
+```php
+$user = User::query()
+    ->whereKey($userId)
+    ->usingWritePdo()
+    ->first();
+// Output: query đọc được gửi qua write PDO của connection; chỉ áp dụng cho query này.
+```
+
+**Bản chất.** `usingWritePdo()` buộc Builder dùng write connection thay vì read PDO để tránh stale read trong critical read. Nó không đồng bộ replica và không tạo consistency guarantee cho request khác.
+
+**Khi dùng.** Dùng cho read-after-write nhỏ cần thấy dữ liệu primary; dùng sticky/middleware nếu cần policy rộng theo request/session, nhưng phải chấp nhận tải primary tăng.
+
+> [!IMPORTANT]
+> Test phải kiểm tra query thực sự đi qua write connection trong topology read/write split. Gọi method này trên local một connection không chứng minh behavior production.
+
+
+- `usingWritePdo()` tạm buộc Builder hiện tại đi qua write PDO thay vì read PDO. Dùng cho một critical read nhỏ; nó không tạo consistency guarantee cho request hoặc client khác.
 - `PreventStaleDatabaseReads` middleware giữ reads của session trên write connection trong cửa sổ ngắn sau write (mặc định 2 giây); cần chạy sau `StartSession`, chỉ theo dõi default connection/session. Hữu ích cho web UX sau POST, nhưng tăng tải primary.
 - `sticky` connection option dính reads sang write connection sau write trong request lifecycle; behavior rộng hơn, cân nhắc worker/session lifecycle.
 - Không API nào làm replica tuyến tính nhất quán giữa nhiều request/client; nghiệp vụ cần consistency mạnh vẫn phải đọc primary hoặc thiết kế token/version semantics.
@@ -593,6 +710,89 @@ Các predicate chuyên dụng giúp tận dụng kiểu dữ liệu/index của 
 
 Đừng chuyển query sang raw SQL chỉ vì ORM không có method đúng tên; trước tiên xác định query plan, driver capability, khả năng test và rủi ro portability.
 
+#### `whereJsonContains()`
+
+```php
+$orders = Order::query()
+    ->whereJsonContains('metadata->channels', 'mobile')
+    ->get();
+// Output: chỉ lấy row có giá trị mobile trong JSON path; semantics phụ thuộc grammar/driver.
+```
+
+**Bản chất.** `whereJsonContains()` tạo JSON containment predicate ở database, thay vì hydrate toàn bộ JSON rồi lọc bằng PHP. Path, array/object semantics và khả năng dùng index phụ thuộc engine.
+
+**Khi dùng.** Dùng cho JSON field có schema ổn định và query pattern đã được index/benchmark; dùng column chuẩn hóa hoặc full-text/search index nếu filter trở thành access path chính.
+
+> [!IMPORTANT]
+> Test riêng scalar, array, missing path và JSON `null`. Hai driver có thể trả kết quả khác cho cùng JSON shape; không coi passing trên SQLite là bằng chứng cho MySQL/PostgreSQL.
+
+#### `whereJsonDoesntContain()`
+
+```php
+$orders = Order::query()
+    ->whereJsonDoesntContain('metadata->channels', 'mobile')
+    ->get();
+// Output: loại row JSON chứa mobile; path thiếu và JSON null cần được kiểm tra theo three-valued/driver semantics.
+```
+
+**Bản chất.** `whereJsonDoesntContain()` phủ định JSON containment predicate của `whereJsonContains()`. Missing path, `null`, array và object có thể không giống nhau giữa database grammar.
+
+**Khi dùng.** Dùng cho exclusion filter khi đã chốt semantics missing/null; nếu “không có key” là trạng thái hợp lệ riêng, kết hợp predicate key/null tường minh.
+
+> [!NOTE]
+> Test tối thiểu phải có row chứa value, row không chứa, path thiếu và JSON `null`; đừng suy ra `NOT contains` đồng nghĩa “mọi row không có key”.
+
+#### `whereJsonContainsKey()` và `whereJsonLength()`
+
+```php
+$orders = Order::query()
+    ->whereJsonContainsKey('metadata->shipping')
+    ->whereJsonLength('metadata->items', '>', 0)
+    ->get();
+// Output: row có path shipping và mảng items không rỗng; không hydrate JSON vào PHP để kiểm tra.
+```
+
+**Bản chất.** `whereJsonContainsKey()` kiểm tra sự tồn tại của path, còn `whereJsonLength()` kiểm tra độ dài JSON array/object theo operator. Cả hai phân biệt “path thiếu” với một số dạng `null` theo khả năng biểu đạt của driver.
+
+**Khi dùng.** Dùng cho predicate cấu trúc trước khi đọc payload; dùng validation/schema riêng nếu cần bảo đảm nhiều field và kiểu lồng nhau.
+
+> [!NOTE]
+> Negative case phải bao gồm path thiếu, path có `null`, array rỗng và array có phần tử. Nếu nghiệp vụ cần invariant bền vững, JSON predicate không thay database constraint/domain validation.
+
+#### `whereFullText()`
+
+```php
+$articles = Article::query()
+    ->whereFullText(['title', 'body'], 'laravel queues')
+    ->get(['id', 'title']);
+// Output: row match full-text grammar/index của database; ranking/tokenizer không do Eloquent chuẩn hóa.
+```
+
+**Bản chất.** `whereFullText()` chuyển truy vấn sang full-text predicate của grammar/engine. Stop words, stemming, tokenizer, ranking và index requirement vẫn thuộc database.
+
+**Khi dùng.** Dùng khi search cần tokenization/full-text index trong database; dùng `whereLike()` cho pattern đơn giản hoặc Scout/search engine khi cần ranking và scale chuyên biệt.
+
+> [!WARNING]
+> Không kiểm thử full-text chỉ bằng fixture một từ. Cần kiểm tra stop word, stemming, Unicode, empty query và query plan trên đúng engine production.
+
+#### `whereRaw()` và `selectRaw()`
+
+```php
+$orders = Order::query()
+    ->whereRaw('total_minor > ?', [$minimum])
+    ->selectRaw('status, SUM(total_minor) AS total_minor_sum')
+    ->groupBy('status')
+    ->get();
+// Output: expression raw nhận binding cho value; identifier và SQL fragment vẫn do code kiểm soát.
+```
+
+**Bản chất.** `whereRaw()`/`selectRaw()` chèn expression SQL vào Builder và cho phép bindings cho value. PDO không bind tên column/table, direction hoặc fragment SQL.
+
+**Khi dùng.** Dùng khi grammar không biểu đạt được expression cần thiết và query plan đã được review; ưu tiên Builder API khi đủ khả năng để giữ portability.
+
+> [!WARNING]
+> Không nối input user vào raw fragment hoặc identifier. Map dynamic column/direction qua allowlist; test SQL injection, null semantics và plan regression riêng.
+
 #### `whereAny`, `whereAll`, `whereNone`: cùng predicate trên nhiều cột
 
 ```php
@@ -681,6 +881,25 @@ $orders = Order::query()
 
 `whereValueBetween(value, [minColumn, maxColumn])`/`whereValueNotBetween` đảo hướng so sánh so với `whereBetween(column, [lower, upper])`; `whereBetweenColumns` so cột bên trái với hai cột trên cùng row. `BETWEEN` bao gồm hai biên; nếu cần biên mở, viết `>`/`<` tường minh. `NOT BETWEEN` với một ngưỡng null không tự thành true; tên cột phải cố định/allowlist.
 
+> [!NOTE]
+> Không dùng `*InRaw` với chuỗi chưa validate và không suy ra `NOT BETWEEN` xử lý `NULL` như “ngoài khoảng”; cả hai trường hợp cần assertion riêng trên driver mục tiêu.
+
+#### `whereValueNotBetween()`
+
+```php
+$orders = Order::query()
+    ->whereValueNotBetween($amount, ['min_amount', 'max_amount'])
+    ->get();
+// Output: amount nằm ngoài khoảng hai cột; NULL ở một biên có thể làm predicate thành UNKNOWN.
+```
+
+**Bản chất.** `whereValueNotBetween()` là phủ định của so sánh value với hai column trên cùng row, khác `whereNotBetween()` vốn so một column với hai literal. `NOT BETWEEN` vẫn chịu SQL three-valued logic.
+
+**Khi dùng.** Dùng để tìm giá trị ngoài range lưu trên row; dùng `>`/`<` tường minh nếu cần kiểm soát biên mở hoặc xử lý NULL theo business rule.
+
+> [!IMPORTANT]
+> Assertion phải bao gồm value đúng biên, thấp hơn, cao hơn và row có min/max NULL. Nếu NULL phải được coi là “không giới hạn”, biểu đạt điều kiện đó riêng thay vì dựa vào `NOT BETWEEN`.
+
 `whereIntegerInRaw`/`whereIntegerNotInRaw` giảm memory bindings cho danh sách integer lớn bằng cách đưa integer literals vào SQL thay vì tạo binding cho từng phần tử. Chỉ dùng với input đã được xác thực/chuyển thành integer; không truyền chuỗi tùy ý hoặc giá trị decimal. Nó không làm `IN` list miễn phí: SQL vẫn dài, parse tốn CPU, có giới hạn engine và có thể tạo query plan kém; với danh sách rất lớn, cân nhắc join bảng tạm/values table hoặc subquery.
 
 > [!WARNING]
@@ -704,6 +923,22 @@ $users = User::query()
 
 > [!NOTE]
 > Escape hoặc kiểm soát wildcard từ input theo search contract; không dùng `whereLike()` như cơ chế chống SQL injection thay cho binding.
+
+#### `whereNotLike()`
+
+```php
+$users = User::query()
+    ->whereNotLike('email', '%@blocked.example')
+    ->get(['id', 'email']);
+// Output: loại các row match pattern; NULL vẫn chịu SQL three-valued logic và có thể không được trả về.
+```
+
+**Bản chất.** `whereNotLike()` phủ định pattern predicate của `whereLike()`. Nó không đồng nghĩa “column không có giá trị match” trong mọi trường hợp vì `NULL NOT LIKE pattern` là UNKNOWN trong SQL.
+
+**Khi dùng.** Dùng cho exclusion filter có pattern cố định; nếu NULL phải được coi là không bị chặn, thêm `whereNull()`/predicate tương ứng một cách tường minh.
+
+> [!IMPORTANT]
+> Test riêng giá trị match, non-match và `NULL`. Nếu business muốn giữ row NULL, chỉ dùng `whereNotLike()` sẽ làm mất row đó khỏi kết quả.
 
 ## Scalar reads, aggregates và bulk lifecycle
 
@@ -958,7 +1193,7 @@ $row = DB::transaction(fn () => Product::query()->whereKey($id)->sharedLock()->f
 
 **Bản chất.** `sharedLock()` yêu cầu shared/read lock theo grammar/driver; nó bảo vệ lần đọc trong transaction chứ không biến row thành immutable.
 
-**Khi dùng.** Dùng cho read-then-decide trong transaction khi driver hỗ trợ shared lock. Oracle: concurrent writer vẫn có thể block/fail theo isolation; shared lock không thay Policy, unique constraint hay immutable snapshot.
+**Khi dùng.** Dùng cho read-then-decide trong transaction khi driver hỗ trợ shared lock. Concurrent writer vẫn có thể block/fail theo isolation; shared lock không thay policy, unique constraint hay immutable snapshot.
 
 
 | API | Loại | Dùng khi | Cảnh báo |

@@ -93,7 +93,7 @@ $preview = $image->scale(width: 800)->toWebp()->toBytes();
 **Khi dùng.** Dùng cho source đã được server resolve bằng path/ID và disk private. Với path từ request, kiểm tra ownership, canonical path và symlink boundary trước khi đọc.
 
 > [!WARNING]
-> Oracle là tenant A không thể đọc path của tenant B dù biết filename; disk read lỗi phải có outcome rõ và không leak absolute path. Không thay `fromUrl()` bằng path user tùy ý để né SSRF mà bỏ qua authorization.
+> Khi kiểm tra, tenant A không thể đọc path của tenant B dù biết filename; disk read lỗi phải có outcome rõ và không leak absolute path. Không thay `fromUrl()` bằng path user tùy ý để né SSRF mà bỏ qua authorization.
 
 #### `Image::fromUrl(...)`
 
@@ -108,7 +108,7 @@ $image = Image::fromUrl($trustedUrl, timeout: 3)
 **Khi dùng.** Chỉ dùng với URL được server resolve từ provider/allowlist. Với user-provided URL, dùng import service có DNS/IP policy, redirect limit, connect/read timeout, byte/pixel limit và quarantine.
 
 > [!WARNING]
-> Oracle là request tới localhost, private IP, metadata endpoint, redirect chain và response vượt byte limit đều bị chặn trước decode. Timeout không thay allowlist; DNS resolution/redirect cần được kiểm soát ở network layer.
+> Khi kiểm tra, request tới localhost, private IP, metadata endpoint, redirect chain và response vượt byte limit đều bị chặn trước decode. Timeout không thay allowlist; DNS resolution/redirect cần được kiểm soát ở network layer.
 
 #### `Image::read(...)`
 
@@ -123,7 +123,7 @@ $preview = $image->cover(1200, 800)->toWebp()->toBytes();
 **Khi dùng.** Dùng sau file validation/quarantine và khi input đã được server kiểm soát. Tách decode khỏi storage persistence để có thể reject trước khi ghi file public.
 
 > [!NOTE]
-> Oracle là input không đúng format, vượt pixel/byte/frame budget hoặc decode lỗi bị reject với error contract rõ; không trả 500 kèm raw parser path/exception cho client.
+> Khi kiểm tra, input không đúng format, vượt pixel/byte/frame budget hoặc decode lỗi bị reject với error contract rõ; không trả 500 kèm raw parser path/exception cho client.
 
 #### `Image::fromUpload(...)`
 
@@ -137,7 +137,7 @@ $image = Image::fromUpload($request->file('avatar'));
 **Khi dùng.** Dùng sau request validation và trước khi lưu variant. Giữ file upload ở quarantine/private location cho tới khi decode, policy và persistence đều thành công.
 
 > [!WARNING]
-> Oracle là upload giả extension, quá giới hạn hoặc không decode được bị reject trước public storage; lỗi không trả absolute path/parser detail. `fromUpload()` không thay thế validation rule hoặc malware scanning.
+> Khi kiểm tra, upload giả extension, quá giới hạn hoặc không decode được bị reject trước public storage; lỗi không trả absolute path/parser detail. `fromUpload()` không thay thế validation rule hoặc malware scanning.
 
 #### `Image::fromPath(...)`
 
@@ -152,7 +152,7 @@ $size = $image->dimensions();
 **Khi dùng.** Dùng cho file tạm hoặc artifact đã được server tạo trong thư mục allowlist. Với object storage, dùng disk API/`fromStorage()` để không biến storage key thành local path giả định.
 
 > [!WARNING]
-> Oracle là path ngoài allowlist, symlink tới secret hoặc file của tenant khác không được đọc. Không nối path từ request; canonicalize và kiểm tra ownership trước decode.
+> Khi kiểm tra, path ngoài allowlist, symlink tới secret hoặc file của tenant khác không được đọc. Không nối path từ request; canonicalize và kiểm tra ownership trước decode.
 
 #### `Image::fromBytes(...)`
 
@@ -167,7 +167,7 @@ $preview = $image->scale(width: 640)->toWebp()->toBytes();
 **Khi dùng.** Dùng khi HTTP client/storage adapter đã áp timeout, allowlist, byte limit và quarantine. Tránh truyền payload không giới hạn từ request hoặc queue trực tiếp vào decoder.
 
 > [!WARNING]
-> Oracle là input vượt byte/pixel/frame budget bị reject trước transformation; không log raw bytes và không coi việc fetch thành công là bằng chứng content an toàn.
+> Khi kiểm tra, input vượt byte/pixel/frame budget bị reject trước transformation; không log raw bytes và không coi việc fetch thành công là bằng chứng content an toàn.
 
 #### `Image::fromBase64(...)`
 
@@ -182,7 +182,7 @@ $bytes = $image->toPng()->toBytes();
 **Khi dùng.** Dùng cho payload inline nhỏ đã có size limit và schema rõ. Với ảnh lớn, dùng multipart/object upload để tránh nhân đôi memory do base64 và không đưa data URI tùy ý vào public HTML.
 
 > [!WARNING]
-> Oracle là base64 malformed, payload vượt limit hoặc MIME không allowlist bị reject trước image decode; không dùng MIME prefix để cấp quyền lưu public hay bỏ qua content sniffing.
+> Khi kiểm tra, base64 malformed, payload vượt limit hoặc MIME không allowlist bị reject trước image decode; không dùng MIME prefix để cấp quyền lưu public hay bỏ qua content sniffing.
 
 ## Transformations và crop semantics
 
@@ -199,7 +199,7 @@ $thumbnail = $request->image('avatar')->resize(1200, 800);
 **Khi dùng.** Dùng khi kích thước đích đã biết và chấp nhận semantics fit của driver. Nếu phải giữ tỷ lệ, dùng `scale()`; nếu phải lấp đầy khung, dùng `cover()`.
 
 > [!NOTE]
-> Oracle là ảnh output có đúng dimensions đã yêu cầu; nếu tỷ lệ nguồn khác tỷ lệ đích, test riêng việc có chấp nhận distortion hay phải đổi sang `scale()`/`cover()`. Pixel limit đầu vào vẫn phải được áp dụng trước decode.
+> Khi kiểm tra, ảnh output có đúng dimensions đã yêu cầu; nếu tỷ lệ nguồn khác tỷ lệ đích, test riêng việc có chấp nhận distortion hay phải đổi sang `scale()`/`cover()`. Pixel limit đầu vào vẫn phải được áp dụng trước decode.
 
 #### `scale(width: ...)`
 
@@ -214,7 +214,7 @@ $thumbnail = $request->image('avatar')->scale(width: 1200);
 **Khi dùng.** Dùng cho preview không được phép méo ảnh. So với `resize()`, API này ưu tiên tỷ lệ; vẫn cần giới hạn pixel count đầu vào.
 
 > [!NOTE]
-> Oracle là một chiều được giữ tỷ lệ theo nguồn và không có pixel ở cạnh bị cắt. Ảnh panorama/ảnh cực lớn vẫn cần giới hạn pixel trước khi gọi `scale()`.
+> Khi kiểm tra, một chiều được giữ tỷ lệ theo nguồn và không có pixel ở cạnh bị cắt. Ảnh panorama/ảnh cực lớn vẫn cần giới hạn pixel trước khi gọi `scale()`.
 
 #### `cover($width, $height)`
 
@@ -229,22 +229,23 @@ $avatar = $request->image('avatar')->cover(400, 400);
 **Khi dùng.** Dùng cho avatar/card cần box cố định. Nếu nội dung ở rìa quan trọng, chọn `contain()` hoặc crop theo focal point thay vì crop tâm mặc định.
 
 > [!NOTE]
-> Oracle là output luôn đủ 400x400 và test ảnh có chủ thể sát mép. Nếu crop tâm làm mất nội dung, chuyển sang `crop(..., x:, y:)` sau khi tính focal point từ server-side metadata.
+> Khi kiểm tra, output luôn đủ 400x400 và test ảnh có chủ thể sát mép. Nếu crop tâm làm mất nội dung, chuyển sang `crop(..., x:, y:)` sau khi tính focal point từ server-side metadata.
 
 #### `crop(width, height, x:, y:)`
 
 ```php
 $face = $request->image('avatar')->crop(width: 400, height: 400, x: 120, y: 80);
+$legacyFace = $request->image('avatar')->crop(400, 400, 120, 80);
 
-// Output: crop box bắt đầu tại (120, 80), kích thước 400x400 sau khi orientation đã được chuẩn hóa.
+// Output: cả hai invocation tạo crop box (120, 80, 400x400) sau khi orientation đã được chuẩn hóa.
 ```
 
-**Bản chất.** `crop()` chọn một vùng pixel cụ thể; `x`/`y` là tọa độ trên ảnh tại thời điểm gọi. Gọi `orient()` trước đó nếu tọa độ đến từ editor hiển thị ảnh đã xoay.
+**Bản chất.** `crop()` chọn một vùng pixel cụ thể; `x`/`y` là tọa độ trên ảnh tại thời điểm gọi. Named arguments làm rõ ý nghĩa tọa độ, còn positional arguments giữ tương thích với code legacy nhưng dễ đảo thứ tự. Gọi `orient()` trước đó nếu tọa độ đến từ editor hiển thị ảnh đã xoay.
 
-**Khi dùng.** Dùng khi crop box đến từ focal point/editor. Validate tọa độ không âm và không vượt bounds; không tin crop coordinates từ client nếu chúng ảnh hưởng resource khác.
+**Khi dùng.** Dùng khi crop box đến từ focal point/editor. Ưu tiên named arguments ở code mới; chỉ dùng positional khi contract của driver/legacy đã cố định. Validate tọa độ không âm và không vượt bounds; không tin crop coordinates từ client nếu chúng ảnh hưởng resource khác.
 
 > [!NOTE]
-> Oracle là crop box không âm, không vượt bounds và không thay đổi resource/tenant scope. Reject tọa độ ngoài bounds thay vì để client ép decoder xử lý vùng bất thường.
+> Khi kiểm tra, named và positional invocation phải tạo cùng crop box; crop ngoài bounds phải bị reject trước decode/transform và không được thay đổi resource hoặc tenant scope.
 
 #### `contain($width, $height)`
 
@@ -259,22 +260,25 @@ $poster = $request->image('poster')->contain(1200, 630, background: 'ffffff');
 **Khi dùng.** Dùng cho poster/document preview cần giữ toàn bộ nội dung. So với `cover()`, nó không hy sinh pixel ở cạnh nhưng output có thể không đầy khung.
 
 > [!NOTE]
-> Oracle là không có pixel nội dung bị crop và output có background đúng policy. Nếu client yêu cầu ảnh lấp đầy tile, `contain()` là lựa chọn sai; dùng `cover()`.
+> Khi kiểm tra, không có pixel nội dung bị crop và output có background đúng policy. Nếu client yêu cầu ảnh lấp đầy tile, `contain()` là lựa chọn sai; dùng `cover()`.
 
-#### `crop(width, height, x, y)`
+#### `blur()`, `sharpen()`, `pixelate()` và `greyscale()`
 
 ```php
-$crop = $image->crop(400, 400, 120, 80);
+$soft = $image->blur(8);
+$crisp = $image->sharpen(10);
+$redactionPreview = $image->pixelate(12);
+$monochrome = $image->greyscale();
 
-// Output: positional arguments được ánh xạ theo thứ tự width, height, x, y của API.
+// Output: mỗi call trả về pipeline đã biến đổi pixel; không tạo file và không xóa source.
 ```
 
-**Bản chất.** Positional `crop()` dễ đọc sai khi thêm tham số hoặc refactor; named arguments làm rõ ý nghĩa tọa độ. Hai sample cùng API nhưng phải giữ một convention trong codebase.
+**Bản chất.** Đây là nhóm transformation trên pixel: `blur()` làm mềm chi tiết, `sharpen()` tăng tương phản cạnh, `pixelate()` thay vùng bằng các ô pixel và `greyscale()` bỏ thông tin màu. Chúng thường giữ dimensions nhưng thứ tự gọi, driver, alpha và encoder có thể ảnh hưởng output.
 
-**Khi dùng.** Dùng trong code legacy hoặc khi driver expose positional contract. Ưu tiên named arguments khi reviewability quan trọng; test bounds và orientation.
+**Khi dùng.** Dùng cho hiệu ứng UI, thumbnail hoặc preview đã có policy rõ. Không dùng `blur()`/`pixelate()` để che secret, khuôn mặt hoặc dữ liệu cá nhân như một biện pháp bảo mật; nếu cần loại bỏ dữ liệu, crop/xóa vùng hoặc không phát hành pixel gốc. `sharpen()` cũng không khôi phục chi tiết đã mất và có thể khuếch đại artefact.
 
-> [!NOTE]
-> Oracle là positional và named invocation tạo cùng crop box trên cùng input. Không trộn signature trong một abstraction nếu team chưa khóa version/driver contract.
+> [!WARNING]
+> Khi kiểm tra, dimensions/alpha và vùng biến đổi phải đúng trên fixture đại diện, còn output sau encode phải đo thêm byte size và thời gian xử lý. Negative case phải chứng minh dữ liệu nhạy cảm không còn trong output; một ảnh “nhìn mờ” không phải bằng chứng redaction an toàn.
 
 #### `orient()`
 
@@ -289,7 +293,7 @@ $normalized = $request->image('camera-upload')->orient();
 **Khi dùng.** Gọi trước `crop()`/`resize()` khi ảnh từ camera có EXIF orientation. Metadata EXIF có thể bị giữ/xóa riêng; không coi `orient()` là metadata sanitizer.
 
 > [!NOTE]
-> Oracle là ảnh chụp portrait không bị crop theo hệ tọa độ chưa xoay; test cả file không có EXIF và file có từng orientation value. Gọi trước crop/resize khi coordinates được tính từ UI.
+> Khi kiểm tra, ảnh chụp portrait không bị crop theo hệ tọa độ chưa xoay; test cả file không có EXIF và file có từng orientation value. Gọi trước crop/resize khi coordinates được tính từ UI.
 
 #### `when()`
 
@@ -308,7 +312,7 @@ $processed = $image->when(
 **Khi dùng.** Dùng để biểu đạt pipeline theo policy đã validate. Callback nên thuần transformation; không upload, query hoặc dispatch job ẩn trong chain.
 
 > [!NOTE]
-> Oracle là điều kiện `true` chỉ chạy callback nhánh đầu, `false` chạy nhánh fallback; cả hai nhánh phải trả cùng loại pipeline. Validate boolean/policy trước khi đưa vào transformation.
+> Khi kiểm tra, điều kiện `true` chỉ chạy callback nhánh đầu, `false` chạy nhánh fallback; cả hai nhánh phải trả cùng loại pipeline. Validate boolean/policy trước khi đưa vào transformation.
 
 #### `unless()`
 
@@ -325,7 +329,7 @@ $processed = $image->unless(
 **Khi dùng.** Dùng cho policy kiểu “trừ khi giữ format gốc”; nếu điều kiện có nhiều nhánh nghiệp vụ, dùng service/policy rõ ràng thay vì chain boolean khó đọc.
 
 > [!NOTE]
-> Oracle là `true` không encode lại và `false` chỉ encode một lần; test cả hai nhánh để tránh vô tình làm mất metadata hoặc tăng chi phí xử lý.
+> Khi kiểm tra, `true` không encode lại và `false` chỉ encode một lần; test cả hai nhánh để tránh vô tình làm mất metadata hoặc tăng chi phí xử lý.
 
 | API | Semantics | Dùng khi / lưu ý |
 | --- | --- | --- |
@@ -335,7 +339,7 @@ $processed = $image->unless(
 | `contain($width, $height)` | Fit toàn ảnh trong khung | Giữ toàn bộ nội dung, có thể có padding/background |
 | `crop(width, height, x, y)` | Crop vùng xác định | Tọa độ cần bounds check; input client không được tùy ý truy cập pixels quá lớn |
 | `orient()` | Sửa hướng theo EXIF | Thường gọi trước crop/resize |
-| `blur`, `sharpen`, `pixelate`, `greyscale` | Effect | Chi phí xử lý; dùng theo yêu cầu product, không phải sanitizer |
+| `blur()`, `sharpen()`, `pixelate()`, `greyscale()` | Effect trên pixel | Chi phí xử lý; không phải sanitizer hay cơ chế ẩn dữ liệu nhạy cảm |
 
 Pipeline transformations chạy theo thứ tự; crop trước resize khác resize rồi crop. Giới hạn dimensions, pixel count, animation frames, upload bytes, queue concurrency và timeout để tránh decompression bomb/RAM exhaustion.
 
@@ -352,13 +356,13 @@ $image = $request->image('avatar')
 ## Encode, quality và storage
 
 ```php
-$bytes = $image->toJpg()->quality(85)->toBytes();
+$bytes = $image->toJpeg()->quality(85)->toBytes();
 $dataUri = $image->toPng()->toDataUri();
 $path = $image->toWebp()->optimize()->storePublicly(path: 'thumbnails', disk: 'public');
 // Output: bytes/data URI được materialize trong memory; path là storage key của file public.
 ```
 
-- `toJpg`, `toPng`, `toWebp`, `toAvif` chọn output format; format hỗ trợ còn phụ thuộc driver/extensions/build.
+- `toJpeg`, `toPng`, `toWebp`, `toAvif` chọn output format; format hỗ trợ còn phụ thuộc driver/extensions/build.
 - `quality()` bị clamp trong khoảng `1..100`; chất lượng/size là trade-off, nên đo trên ảnh representative.
 - `optimize()` shortcut format/quality (mặc định WebP quality 70 theo docs); đặt tham số rõ nếu output contract cần ổn định.
 - `toBytes`, `toBase64`, `toDataUri` materialize output trong memory; tránh base64 cho ảnh lớn qua JSON.
@@ -379,7 +383,7 @@ $bytes = $webp->toBytes();
 **Khi dùng.** Dùng khi client/browser target hỗ trợ WebP hoặc application có fallback rõ ràng. Nếu cần giữ alpha, animation hoặc color profile, phải kiểm tra driver/codec cụ thể thay vì coi mọi input đều chuyển đổi losslessly.
 
 > [!NOTE]
-> Oracle là MIME/extension của bytes cuối là WebP và output chỉ được encode khi pipeline materialize (`toBytes`, `store`, response...). `toWebp()` không chứng minh output đã được lưu thành công và không nên được dùng để bỏ qua kiểm tra browser compatibility.
+> Khi kiểm tra, MIME/extension của bytes cuối là WebP và output chỉ được encode khi pipeline materialize (`toBytes`, `store`, response...). `toWebp()` không chứng minh output đã được lưu thành công và không nên được dùng để bỏ qua kiểm tra browser compatibility.
 
 #### `quality(...)`
 
@@ -394,7 +398,7 @@ $bytes = $preview->toBytes();
 **Khi dùng.** Dùng quality profile theo loại asset, ví dụ thumbnail và ảnh gốc có ngưỡng khác nhau. Đặt giá trị từ server-side policy, đo trên fixture đại diện và không lấy số quality từ request làm giới hạn tài nguyên duy nhất.
 
 > [!NOTE]
-> Oracle phải kiểm tra byte size, visual tolerance và thời gian encode trên driver production; cùng một số `82` không đảm bảo cùng kích thước hoặc chất lượng cảm nhận. Quality cao hơn cũng có thể làm queue/memory cost tăng.
+> Khi kiểm tra, phải kiểm tra byte size, visual tolerance và thời gian encode trên driver production; cùng một số `82` không đảm bảo cùng kích thước hoặc chất lượng cảm nhận. Quality cao hơn cũng có thể làm queue/memory cost tăng.
 
 #### `storePublicly(...)`
 
@@ -411,7 +415,7 @@ $path = $image->toWebp()->quality(82)->storePublicly(
 **Khi dùng.** Dùng cho asset thực sự public, không chứa PII/secret và có cache policy phù hợp. Media private nên dùng private disk rồi cấp URL có authorization/expiry; job retry cần key/version/idempotency strategy rõ ràng.
 
 > [!WARNING]
-> Oracle là retry cùng source/version không tạo variant rác hoặc ghi DB trỏ tới file chưa tồn tại; khi DB commit thất bại phải có cleanup/reconciliation. Không dùng visibility public để thay thế authorization ở application layer.
+> Khi kiểm tra, retry cùng source/version không tạo variant rác hoặc ghi DB trỏ tới file chưa tồn tại; khi DB commit thất bại phải có cleanup/reconciliation. Không dùng visibility public để thay thế authorization ở application layer.
 
 #### `toBytes()`
 
@@ -425,7 +429,7 @@ $bytes = $image->toWebp()->quality(82)->toBytes();
 **Khi dùng.** Dùng cho ảnh nhỏ có giới hạn kích thước rõ, nơi caller cần kiểm soát response hoặc upload tiếp sang provider. Với ảnh lớn/variants nhiều, ưu tiên ghi stream/storage và tránh đặt bytes vào log, session hoặc queue payload.
 
 > [!WARNING]
-> Oracle là memory usage tăng theo kích thước encoded output và exception xảy ra trước khi có file nào tồn tại. Không dùng thành công của `toBytes()` làm bằng chứng upload đã durable hoặc client đã nhận đủ bytes.
+> Khi kiểm tra, memory usage tăng theo kích thước encoded output và exception xảy ra trước khi có file nào tồn tại. Không dùng thành công của `toBytes()` làm bằng chứng upload đã durable hoặc client đã nhận đủ bytes.
 
 #### `store(...)`
 
@@ -439,12 +443,12 @@ $path = $image->toWebp()->store(path: 'thumbnails', disk: 'private');
 **Khi dùng.** Dùng cho media private hoặc workflow cần xử lý visibility riêng sau khi lưu. Khi cần public asset, chọn `storePublicly()` có chủ đích; khi metadata DB và file phải nhất quán, thiết kế cleanup/reconciliation hoặc outbox thay vì giả định transaction xuyên storage.
 
 > [!WARNING]
-> Oracle là storage failure không tạo bản ghi DB trỏ tới key chưa tồn tại và retry không làm phình variant không kiểm soát. Cần kiểm tra return/exception theo disk driver; local disk thành công không chứng minh S3-compatible behavior.
+> Khi kiểm tra, storage failure không tạo bản ghi DB trỏ tới key chưa tồn tại và retry không làm phình variant không kiểm soát. Cần kiểm tra return/exception theo disk driver; local disk thành công không chứng minh S3-compatible behavior.
 
-#### `toJpg()`, `toPng()` và `toAvif()`
+#### `toJpeg()`, `toPng()` và `toAvif()`
 
 ```php
-$jpeg = $image->toJpg()->quality(82)->toBytes();
+$jpeg = $image->toJpeg()->quality(82)->toBytes();
 $png = $image->toPng()->toBytes();
 $avif = $image->toAvif()->quality(60)->toBytes();
 // Output: ba representation khác nhau; alpha, animation, quality và browser support phụ thuộc format/driver.
@@ -455,7 +459,7 @@ $avif = $image->toAvif()->quality(60)->toBytes();
 **Khi dùng.** Chọn format theo asset contract và client matrix, không chọn chỉ vì file extension. Nếu cần fallback, lưu/serve variant có content negotiation rõ; không ép user upload format mới vào mọi browser hoặc worker.
 
 > [!NOTE]
-> Oracle phải kiểm tra MIME, alpha/animation, kích thước bytes và decode được trên driver/browser mục tiêu. Một format conversion thành công ở local không chứng minh codec production tương thích.
+> Khi kiểm tra, phải kiểm tra MIME, alpha/animation, kích thước bytes và decode được trên driver/browser mục tiêu. Một format conversion thành công ở local không chứng minh codec production tương thích.
 
 #### `optimize(...)`
 
@@ -470,7 +474,7 @@ $bytes = $optimized->toBytes();
 **Khi dùng.** Dùng khi chấp nhận policy mặc định của package và đã đo trên fixture đại diện. Nếu output là contract cache/hash hoặc cần reproducibility giữa worker, truyền tham số explicit hoặc khóa driver/version thay vì phụ thuộc default.
 
 > [!NOTE]
-> Oracle là golden fixture có ngưỡng byte-size/visual tolerance và version được ghi nhận; không dùng hash của output optimized làm identity ổn định nếu driver/codec chưa được pin.
+> Khi kiểm tra, golden fixture có ngưỡng byte-size/visual tolerance và version được ghi nhận; không dùng hash của output optimized làm identity ổn định nếu driver/codec chưa được pin.
 
 #### `toBase64()` và `toDataUri()`
 
@@ -485,7 +489,7 @@ $dataUri = $image->toPng()->toDataUri();
 **Khi dùng.** Dùng cho icon/preview rất nhỏ hoặc protocol bắt buộc text. Không dùng cho ảnh upload lớn, email/JSON payload lớn hoặc dữ liệu user chưa có content policy; lưu object và trả URL thường tiết kiệm memory hơn.
 
 > [!WARNING]
-> Oracle là payload tăng kích thước đáng kể và không bị nối vào HTML/attribute tùy ý. Data URI không biến bytes thành trusted content; vẫn phải kiểm soát MIME, CSP, size limit và cache policy ở sink.
+> Khi kiểm tra, payload tăng kích thước đáng kể và không bị nối vào HTML/attribute tùy ý. Data URI không biến bytes thành trusted content; vẫn phải kiểm soát MIME, CSP, size limit và cache policy ở sink.
 
 ## Metadata inspection và giới hạn bảo mật
 
@@ -501,7 +505,7 @@ $dataUri = $image->toPng()->toDataUri();
 **Khi dùng.** Dùng để tính crop box, kiểm tra aspect ratio hoặc ghi metadata đã xác minh. Không dùng width/height từ client để bỏ qua validation của upload.
 
 > [!WARNING]
-> Oracle là ảnh vượt `max_width`/`max_height` bị từ chối trước transformation và ảnh hợp lệ trả đúng dimensions sau orientation policy. Pixel count cực lớn vẫn có thể làm tốn RAM trước khi API này được gọi.
+> Khi kiểm tra, ảnh vượt `max_width`/`max_height` bị từ chối trước transformation và ảnh hợp lệ trả đúng dimensions sau orientation policy. Pixel count cực lớn vẫn có thể làm tốn RAM trước khi API này được gọi.
 
 #### `mimeType()`
 
@@ -515,7 +519,7 @@ $mime = $image->mimeType();
 **Khi dùng.** Dùng để chọn encoder/response policy sau khi đã kiểm tra allowlist format. Với upload, reject trước khi lưu public nếu MIME không nằm trong policy; không lấy `Content-Type` do client gửi làm nguồn sự thật.
 
 > [!WARNING]
-> Oracle là file giả extension nhưng nội dung không hợp lệ bị reject ở validation/decode; `mimeType()` không thay giới hạn bytes/pixels và không tự strip EXIF/location metadata. Failure response không được leak parser path.
+> Khi kiểm tra, file giả extension nhưng nội dung không hợp lệ bị reject ở validation/decode; `mimeType()` không thay giới hạn bytes/pixels và không tự strip EXIF/location metadata. Failure response không được leak parser path.
 
 #### `extension()`
 
@@ -529,7 +533,7 @@ $extension = $image->extension();
 **Khi dùng.** Dùng sau decode thành công để tạo storage key server-side hoặc đồng bộ extension với bytes đã encode. Nếu chỉ cần HTTP `Content-Type`, dùng `mimeType()`; nếu cần quyết định được phép upload, dùng validation/decode policy trước đó.
 
 > [!WARNING]
-> Oracle là tên file client như `avatar.php` không làm output thành PHP file và format không hợp lệ bị reject trước storage. Không nối extension từ request vào path hoặc dùng extension đơn lẻ để cấp quyền public.
+> Khi kiểm tra, tên file client như `avatar.php` không làm output thành PHP file và format không hợp lệ bị reject trước storage. Không nối extension từ request vào path hoặc dùng extension đơn lẻ để cấp quyền public.
 
 #### `dominantColor()`
 
@@ -543,7 +547,7 @@ $dominantColor = $image->dominantColor();
 **Khi dùng.** Dùng cho background placeholder, palette preview hoặc UI loading. Cache kết quả theo content hash/version nếu tính toán tốn CPU.
 
 > [!NOTE]
-> Oracle là cùng input/driver cho kết quả ổn định trong tolerance đã định; không dùng màu đại diện để quyết định moderation, quyền truy cập hoặc business classification.
+> Khi kiểm tra, cùng input/driver cho kết quả ổn định trong tolerance đã định; không dùng màu đại diện để quyết định moderation, quyền truy cập hoặc business classification.
 
 GD và Imagick có khác biệt capabilities/quality/memory. Local dev chạy được không chứng minh production driver, codec hay memory limit tương thích. Cần pin composer/package version và kiểm tra native extension trên mọi worker/runtime.
 
@@ -567,7 +571,7 @@ Image::transformUsing('gd', Pixelate::class, function (ImageInterface $image, Pi
 **Khi dùng.** Dùng khi transformation domain cần tái sử dụng và driver mặc định chưa có operation tương ứng. Tách custom transformation khỏi custom driver: chỉ tạo driver mới khi cần thay toàn bộ backend/codec contract.
 
 > [!WARNING]
-> Oracle là cùng transformation có handler trên mọi driver production cần hỗ trợ và không bị đăng ký hai lần. Nếu GD/Imagick cho output khác nhau, khóa golden fixture/tolerance hoặc chỉ định một driver duy nhất cho contract đó.
+> Khi kiểm tra, cùng transformation có handler trên mọi driver production cần hỗ trợ và không bị đăng ký hai lần. Nếu GD/Imagick cho output khác nhau, khóa golden fixture/tolerance hoặc chỉ định một driver duy nhất cho contract đó.
 
 ## Sync trong request hay queue
 

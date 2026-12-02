@@ -49,7 +49,7 @@ $allowed = Gate::allows('update', [$post, $tenant]);
 
 **Bản chất.** `Gate::allows()` trả boolean và bỏ qua message/code của `Response`; nó vẫn chạy ability/policy nhưng không tạo exception hay HTTP response. `false` không cho biết resource không tồn tại, bị cấm hay policy cố ý che bằng 404.
 
-**Khi dùng.** Dùng khi cần boolean để chọn nhánh nhẹ; nếu cần message/code từ policy, dùng `inspect()` hoặc `authorize()` thay vì tự suy diễn từ false.
+**Khi dùng.** Chọn API này cho nhánh nội bộ chỉ cần boolean; nếu caller cần message/code từ policy, dùng `inspect()` hoặc `authorize()` thay vì tự suy diễn từ `false`.
 
 > [!NOTE]
 > Dùng `allows()` cho quyết định nội bộ không cần lý do. Ở HTTP boundary, test riêng allowed/denied và status mong muốn; nếu caller cần message/code thì dùng `inspect()` thay vì tự map mọi `false` thành 403.
@@ -92,7 +92,7 @@ $message = $decision->message();
 
 **Bản chất.** `Gate::inspect()` trả `Illuminate\Auth\Access\Response`, giữ allowed/message/code từ policy mà không ném exception. Caller có thể dùng cùng decision cho UI, audit hoặc HTTP mapping.
 
-**Khi dùng.** Dùng khi cần phân biệt `denyAsNotFound()`, status custom hoặc reason có thể hiển thị; message từ policy vẫn phải được xem là public-safe trước khi trả ra ngoài.
+**Khi dùng.** Chọn API này khi response cần phân biệt `denyAsNotFound()`, status custom hoặc reason có thể hiển thị; message từ policy vẫn phải được xem là public-safe trước khi trả ra ngoài.
 
 > [!NOTE]
 > Test cả `allowed()`, `message()` và `status()`/code nếu policy dùng chúng. Đừng mặc định message nội bộ an toàn để đưa vào production response.
@@ -473,8 +473,7 @@ $url = URL::temporarySignedRoute(
     now()->addMinutes(5),
     ['document' => $document->getKey()],
 );
-// Output: policy pass tạo URL có expiry; route đích vẫn phải kiểm tra signature và resource policy.
-// Output: trả URL có expiry; sau thời điểm đó signed middleware từ chối.
+// Output: policy pass tạo URL có expiry 5 phút; sau thời điểm đó signed middleware từ chối, còn route vẫn phải kiểm tra resource policy.
 ```
 
 **Bản chất.** `temporarySignedRoute()` đưa thời điểm hết hạn vào signature để `signed` middleware kiểm tra; nó không lưu trạng thái đã dùng và không tự revoke một URL cụ thể.
@@ -553,7 +552,7 @@ $url = URL::temporarySignedRoute(
     now()->addMinutes(5),
     ['document' => $document->getKey()],
 );
-// Output: policy pass tạo URL có expiry; route đích vẫn phải kiểm tra signature và resource policy.
+// Output: canonical sample ở card `URL::temporarySignedRoute()` đã minh họa expiry; phần này chỉ nhấn mạnh route đích phải kiểm tra resource policy.
 ```
 
 Route đích vẫn nên bind/scope lại document và áp rule cần thiết nếu link không phải bearer capability. Với signed download chủ ý cho guest, coi URL là credential tạm thời: expiry ngắn, không log query string và tránh cho endpoint sửa/xóa dữ liệu chỉ nhờ chữ ký.
@@ -576,7 +575,7 @@ $url = (string) $uri;
 
 **Bản chất.** `Uri` là immutable URL value object; mỗi `withQuery()`/`replaceQuery()` trả instance mới và chỉ giải quyết compose/encode, không kiểm tra host an toàn hay authorization.
 
-**Khi dùng.** Dùng khi cần compose query/path immutable thay vì nối chuỗi; allowlist scheme/host trước khi nhận URL từ user và ký URL sau cùng.
+**Khi dùng.** Chọn API này để compose query/path immutable thay vì nối chuỗi; allowlist scheme/host trước khi nhận URL từ user và ký URL sau cùng.
 
 > [!NOTE]
 > Sau khi ký, thay path/query phải làm verification fail; `Uri` chỉ giúp parse/build URL, không validate host trust. Test host lạ, scheme `file://`, redirect ngoài allowlist và URL có userinfo trước khi dùng value từ client.
@@ -657,9 +656,7 @@ Route::get('/accounts/{account}/invoices/{invoice}', [InvoiceController::class, 
     ->whereNumber('invoice')
     ->scopeBindings()
     ->middleware(['auth', 'can:view,invoice']);
-// Output: invoice chỉ được bind trong account scope rồi mới chạy authorization; child ở account khác không lọt vào controller.
-// Output: invoice chỉ được bind trong account scope rồi mới chạy authorization.
-// Output: route chỉ match khi segment invoice là số; binding/policy vẫn chạy sau đó.
+// Output: segment invoice không phải số bị loại trước; segment hợp lệ mới scope-bind và chạy policy.
 ```
 
 **Bản chất.** `whereNumber()` chỉ giới hạn route segment theo numeric pattern trước binding/controller; nó không convert type, query database hay authorize actor.
@@ -694,11 +691,7 @@ Route::get('/accounts/{account}/invoices/{invoice}', [InvoiceController::class, 
 Route::get('/accounts/{account}/invoices/{invoice}', [InvoiceController::class, 'show'])
     ->scopeBindings()
     ->middleware(['auth', 'can:view,invoice']);
-// Output: child route được resolve trong parent scope; mismatch không chạy controller.
-// Output: invoice chỉ được resolve trong account scope; child mismatch trở thành binding failure trước controller.
-// Output: invoice chỉ được resolve trong account scope; child mismatch trở thành binding failure trước controller.
-// Output: invoice chỉ được bind trong account scope rồi mới chạy authorization; child ở account khác không lọt vào controller.
-// Output: child binding chỉ resolve trong relation của parent; mismatch thành 404.
+// Output: invoice chỉ được resolve qua quan hệ của account; mismatch trở thành binding failure trước controller.
 ```
 
 **Bản chất.** `scopeBindings()` khiến implicit child binding tìm qua quan hệ của parent thay vì query child toàn cục; relation/key convention sai có thể biến request hợp lệ thành 404.
@@ -714,16 +707,6 @@ Route::get('/accounts/{account}/invoices/{invoice}', [InvoiceController::class, 
 - Soft-deleted models và custom route key làm lookup khác mặc định.
 - `denyAsNotFound()` có thể che existence, nhưng log/audit nội bộ vẫn cần lý do denial mà không lộ cho caller.
 - `Route::whereNumber()`/`whereUuid()` giới hạn syntax, không phải quyền.
-
-Khi cần ép scope ngay cả khi route key không khai báo rõ, dùng `scopeBindings()`:
-
-```php
-Route::get('/accounts/{account}/invoices/{invoice}', [InvoiceController::class, 'show'])
-    ->scopeBindings()
-    ->middleware(['auth', 'can:view,invoice']);
-// Output: invoice chỉ được resolve trong account scope; child mismatch trở thành binding failure trước controller.
-```
-
 
 Implicit binding mặc định bỏ qua soft-deleted model. Với chức năng khôi phục, bật `withTrashed()` trên đúng route và vẫn authorize ability `restore`:
 

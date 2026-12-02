@@ -43,7 +43,7 @@ $results = Octane::concurrently([fn () => User::count(), fn () => Order::count()
 **Khi dùng.** Dùng cho các I/O độc lập có input nhỏ, serializable và có giới hạn downstream rõ. Không dùng cho ghi database cần transaction chung hoặc closure capture request/PDO/mutable singleton.
 
 > [!IMPORTANT]
-> Oracle là kết quả giữ đúng thứ tự input nhưng completion time có thể khác; một task throw phải có policy fail-fast/aggregate rõ và không được biến concurrency thành exactly-once.
+> Khi kiểm tra, kết quả giữ đúng thứ tự input nhưng completion time có thể khác; một task throw phải có policy fail-fast/aggregate rõ và không được biến concurrency thành exactly-once.
 
 #### `scoped`
 
@@ -57,7 +57,7 @@ $this->app->scoped(CurrentTenant::class, fn () => new CurrentTenant);
 **Khi dùng.** Dùng cho dependency có state gắn với request/job/tenant trong long-lived worker. Không dùng singleton cho state này và không giữ reference từ lifecycle cũ.
 
 > [!IMPORTANT]
-> Oracle là request/job kế tiếp nhận instance mới và state tenant cũ không còn; integration test phải chạy nhiều lifecycle trên cùng worker.
+> Khi kiểm tra, request/job kế tiếp nhận instance mới và state tenant cũ không còn; integration test phải chạy nhiều lifecycle trên cùng worker.
 
 #### `horizon:terminate`
 
@@ -71,7 +71,7 @@ Artisan::call('horizon:terminate');
 **Khi dùng.** Dùng trong deploy để worker nạp code/config release mới. Không dùng như kill -9 hoặc như bằng chứng mọi job đang pending đã hoàn tất.
 
 > [!IMPORTANT]
-> Oracle là worker nhận signal, hoàn tất job hiện tại theo policy rồi thoát; process manager phải khởi động worker mới và không được coi command đã chạy là proof queue đã drain.
+> Khi kiểm tra, worker nhận signal, hoàn tất job hiện tại theo policy rồi thoát; process manager phải khởi động worker mới và không được coi command đã chạy là proof queue đã drain.
 
 #### `octane:start`, `octane:reload` và `octane:stop`
 
@@ -87,7 +87,7 @@ php artisan octane:stop
 **Khi dùng.** Dùng trong deploy/runbook có process manager, readiness gate và rollback rõ. Chọn `--max-requests` để giới hạn tác động memory leak, không dùng nó để che state leak.
 
 > [!WARNING]
-> Oracle là sau reload không còn worker phục vụ code release cũ và request đang chạy có policy drain rõ; phải kiểm tra signal/timeout của process manager, nếu không deploy có thể tạo downtime hoặc request bị cắt.
+> Khi kiểm tra, sau reload không còn worker phục vụ code release cũ và request đang chạy có policy drain rõ; phải kiểm tra signal/timeout của process manager, nếu không deploy có thể tạo downtime hoặc request bị cắt.
 
 #### `balance`, `minProcesses` và `maxProcesses` của Horizon
 
@@ -108,7 +108,7 @@ php artisan octane:stop
 **Khi dùng.** Dùng `auto` cho queue có tải biến động sau khi đo wait time, runtime và memory/worker. Dùng queue/supervisor tách biệt cho workload có SLO khác nhau thay vì chỉ tăng `maxProcesses`.
 
 > [!WARNING]
-> Oracle là queue wait giảm mà DB connections, downstream rate limit và memory vẫn trong budget; scale quá nhanh có thể tạo thundering herd hoặc làm provider/DB quá tải.
+> Khi kiểm tra, queue wait giảm mà DB connections, downstream rate limit và memory vẫn trong budget; scale quá nhanh có thể tạo thundering herd hoặc làm provider/DB quá tải.
 
 #### `Horizon::auth(...)` / `viewHorizon`
 
@@ -124,7 +124,7 @@ Horizon::auth(fn ($request) =>
 **Khi dùng.** Dùng policy/permission theo role hoặc environment, audit access và đặt dashboard sau network boundary phù hợp. Không kiểm tra bằng email/IP string cố định nếu quyền có thể thay đổi.
 
 > [!WARNING]
-> Oracle là user không có permission nhận 403/redirect đúng contract và không đọc được metadata; test cả local/non-local config, vì mở dashboard public có thể làm lộ PII, queue topology hoặc exception payload.
+> Khi kiểm tra, user không có permission nhận 403/redirect đúng contract và không đọc được metadata; test cả local/non-local config, vì mở dashboard public có thể làm lộ PII, queue topology hoặc exception payload.
 
 #### `Octane::tick(...)` và `Octane::flushState(...)`
 
@@ -139,7 +139,7 @@ Octane::flushState([MetricsRegistry::class]);
 **Khi dùng.** Dùng cho metric/cache state có ownership rõ và có thể reset an toàn. Ưu tiên `scoped` binding cho request state; không đăng ký tick để chạy payment, queue delivery hoặc mutation cần retry.
 
 > [!NOTE]
-> Oracle là state sau request không chứa actor trước và tick không chồng lấn khi execution dài; kiểm tra restart/reload vì tick/state hook phụ thuộc runtime topology.
+> Khi kiểm tra, state sau request không chứa actor trước và tick không chồng lấn khi execution dài; kiểm tra restart/reload vì tick/state hook phụ thuộc runtime topology.
 
 ## Octane: một application boot phục vụ nhiều request
 

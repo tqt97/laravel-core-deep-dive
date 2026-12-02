@@ -84,7 +84,7 @@ Khi chạy app trên Octane, chú ý request lifecycle và singleton state; khi 
 ## Schedule: lịch chạy và lock
 
 
-#### `Schedule::alwaysOnOneServer()`
+#### `Schedule::alwaysOnOneServer()` và `onOneServer()`
 
 ```php
 Schedule::command('reports:rebuild')
@@ -96,14 +96,14 @@ Schedule::command('reports:rebuild')
 // Output: mọi scheduler node dùng chung cache lock; một node nhận event, task vẫn cần idempotent.
 ```
 
-**Bản chất.** Laravel 13 có thể áp `onOneServer()` mặc định cho scheduled task phù hợp bằng `Schedule::alwaysOnOneServer()`; đặt trước định nghĩa task. Closure không tên không được áp dụng vì không có identity ổn định:
+**Bản chất.** `onOneServer()` đặt lock cho một scheduled event cụ thể, còn `Schedule::alwaysOnOneServer()` đặt mặc định đó cho các task đủ điều kiện được khai báo sau. Cả hai dùng shared cache lock; chúng không ghi nhận business completion. Closure không tên cần identity ổn định mới phối hợp được giữa node:
 
 Đây là tiện ích tránh nhiều scheduler host cùng nhận task, không thay `withoutOverlapping()` (chống overlap của cùng task), idempotency handler hay healthy scheduler deployment.
 
 **Khi dùng.** Dùng khi nhiều scheduler host cùng đăng ký một task và cần một node acquire lock. Không dùng thay `withoutOverlapping()` hoặc idempotent handler.
 
 > [!NOTE]
-> Oracle là hai scheduler node chạy đồng thời chỉ có một node acquire lock; test bằng shared cache thật, vì cache cục bộ không chứng minh multi-node coordination.
+> Khi kiểm tra, hai scheduler node chạy đồng thời chỉ một node acquire lock; test riêng `onOneServer()` cho từng task và `alwaysOnOneServer()` trước/sau thời điểm khai báo, vì cache cục bộ không chứng minh multi-node coordination.
 
 `Schedule::alwaysOnOneServer()` đặt default `onOneServer()` trước các task đủ điều kiện; closure không tên vẫn cần identity ổn định nếu muốn phối hợp giữa node.
 
@@ -121,7 +121,7 @@ Schedule::command('reports:rebuild')
 **Khi dùng.** Dùng khi một task không an toàn chạy đồng thời, chẳng hạn rebuild cùng một partition. Chọn TTL dài hơn runtime bình thường nhưng vẫn có recovery sau process crash.
 
 > [!WARNING]
-> Oracle là task không chạy song song trên shared lock store; TTL quá ngắn tạo overlap, quá dài làm task bị skip sau crash. Handler vẫn cần idempotency vì crash có thể xảy ra sau side effect trước khi lock được release.
+> Khi kiểm tra, task không chạy song song trên shared lock store; TTL quá ngắn tạo overlap, quá dài làm task bị skip sau crash. Handler vẫn cần idempotency vì crash có thể xảy ra sau side effect trước khi lock được release.
 
 #### `Schedule::runInBackground()`
 
@@ -137,7 +137,7 @@ Schedule::command('reports:compact')
 **Khi dùng.** Dùng cho command CLI có process boundary rõ và cần tránh block scheduler. Với business work cần retry, dispatch job và giám sát queue thay vì chỉ chạy background shell.
 
 > [!NOTE]
-> Oracle là scheduler tiếp tục tick nhưng command failure phải được thu thập qua exit code/log/process manager; không coi “đã fork” là “đã hoàn tất”.
+> Khi kiểm tra, scheduler tiếp tục tick nhưng command failure phải được thu thập qua exit code/log/process manager; không coi “đã fork” là “đã hoàn tất”.
 
 #### `Schedule::when(...)` và `Schedule::skip(...)`
 
@@ -154,7 +154,7 @@ Schedule::command('reports:rebuild')
 **Khi dùng.** Dùng cho điều kiện rẻ, deterministic như maintenance window hoặc feature flag. Đưa logic query nặng và mutation vào command/job để scheduler không bị chậm hoặc tạo race.
 
 > [!NOTE]
-> Oracle cần kiểm tra cả nhánh `when=false` và `skip=true`; predicate không được phụ thuộc request user hoặc state chỉ tồn tại trên một node nếu scheduler chạy phân tán.
+> Khi kiểm tra, cả nhánh `when=false` và `skip=true` đều không dispatch task; predicate không được phụ thuộc request user hoặc state chỉ tồn tại trên một node nếu scheduler chạy phân tán.
 
 | API | Tác dụng | Điều kiện/giới hạn |
 | --- | --- | --- |
@@ -205,7 +205,7 @@ $result = Context::scope(['tenant_id' => $tenantId], function () {
 **Khi dùng.** Dùng cho request ID, tenant marker đã được kiểm chứng và tracing metadata. Không lưu password/token/PII nhạy cảm; `hidden` chỉ ẩn khỏi một số output, không phải encryption.
 
 > [!NOTE]
-> Oracle là context trong `scope()` được khôi phục sau callback và key được thêm/đọc đúng scope; hidden context vẫn phải được xem như dữ liệu nhạy cảm cần redact/serialize có chủ đích.
+> Khi kiểm tra, context trong `scope()` được khôi phục sau callback và key được thêm/đọc đúng scope; hidden context vẫn phải được xem như dữ liệu nhạy cảm cần redact/serialize có chủ đích.
 
 #### `Context::dehydrating()` và `Context::hydrated()`
 
@@ -226,7 +226,7 @@ Context::hydrated(function (array $data): void {
 **Khi dùng.** Dùng cho trace ID hoặc metadata nhỏ cần nối request với job. Giữ schema backward-compatible khi deploy rolling vì producer và worker có thể khác release.
 
 > [!WARNING]
-> Oracle là job cũ vẫn hydrate được khi field mới vắng mặt và payload không chứa token/PII; callback lỗi có thể làm queue serialization/hydration fail nên phải có fallback rõ.
+> Khi kiểm tra, job cũ vẫn hydrate được khi field mới vắng mặt và payload không chứa token/PII; callback lỗi có thể làm queue serialization/hydration fail nên phải có fallback rõ.
 
 #### `Process::run()`
 
@@ -244,7 +244,7 @@ $result = Process::path(base_path())
 **Khi dùng.** Dùng cho executable allowlist như diagnostic/compiler. Truyền input bằng argument array, giới hạn timeout/env/working directory và tuyệt đối không nối shell command từ user input.
 
 > [!NOTE]
-> Oracle là exit code, stdout và stderr được kiểm tra riêng; timeout/failed process không tự retry và input không được phép quyết định executable tùy ý.
+> Khi kiểm tra, exit code, stdout và stderr được kiểm tra riêng; timeout/failed process không tự retry và input không được phép quyết định executable tùy ý.
 
 #### `Process::start(...)`
 
@@ -259,7 +259,7 @@ $result = $process->wait();
 **Khi dùng.** Dùng khi cần đọc output trong lúc process chạy hoặc phối hợp nhiều executable. Với request path, đặt timeout thấp và không giữ process handle qua request boundary.
 
 > [!WARNING]
-> Oracle là process không còn orphan khi caller timeout/failure; test cả command treo và exit non-zero. Process crash hoặc app restart có thể làm mất work, nên business recovery phải nằm ở queue/workflow.
+> Khi kiểm tra, process không còn orphan khi caller timeout/failure; test cả command treo và exit non-zero. Process crash hoặc app restart có thể làm mất work, nên business recovery phải nằm ở queue/workflow.
 
 #### `Process::pool(...)` và `Process::concurrently(...)`
 
@@ -276,7 +276,7 @@ $results = Process::pool(fn ($pool) => [
 **Khi dùng.** Dùng cho executable độc lập có input serializable và giới hạn concurrency rõ. Không dùng để làm nhiều ghi database atomic hoặc vượt quota downstream bằng cách tăng process.
 
 > [!NOTE]
-> Oracle là một child failure không làm mất kết quả của child khác và tổng process count nằm trong CPU/memory limit; cần quyết định rõ fail-fast hay aggregate errors trước khi chạy.
+> Khi kiểm tra, một child failure không làm mất kết quả của child khác và tổng process count nằm trong CPU/memory limit; cần quyết định rõ fail-fast hay aggregate errors trước khi chạy.
 
 | Nhu cầu | Dùng | Bền vững sau process crash? |
 | --- | --- | --- |

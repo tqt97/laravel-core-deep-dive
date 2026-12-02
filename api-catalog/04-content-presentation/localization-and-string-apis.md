@@ -64,7 +64,7 @@ $sameMessage = trans('orders.placed', ['number' => $order->number]);
 **Khi dùng.** Dùng key ổn định cho label/message theo locale. Dữ liệu placeholder phải được format theo context và không được coi translation file là sanitizer cho HTML từ user.
 
 > [!WARNING]
-> Oracle là missing key, fallback locale và placeholder mismatch được phát hiện trong test; output HTML không được chèn raw user input chỉ vì nó nằm trong translation string.
+> Khi kiểm tra, missing key, fallback locale và placeholder mismatch được phát hiện trong test; output HTML không được chèn raw user input chỉ vì nó nằm trong translation string.
 
 Laravel 13 skeleton không tạo sẵn `lang/`; chạy `php artisan lang:publish` khi cần file ngôn ngữ mặc định, hoặc tạo cấu trúc app riêng. Chỉ nhận locale từ allowlist để tránh URL/user preference tùy ý đổi toàn bộ định dạng hoặc truy cập locale chưa được hỗ trợ:
 
@@ -111,7 +111,7 @@ App::setLocale($previous);
 **Khi dùng.** Dùng ở request/job boundary sau khi locale đã qua allowlist. Với nhiều locale trong một execution, ưu tiên truyền locale trực tiếp hoặc dùng scoped helper để tránh state leak.
 
 > [!WARNING]
-> Oracle là request/job kế tiếp trở về locale mặc định hoặc locale riêng của nó; một exception giữa `setLocale()` và restore không được làm worker giữ locale cũ. Dùng `try/finally` hoặc middleware reset.
+> Khi kiểm tra, request/job kế tiếp trở về locale mặc định hoặc locale riêng của nó; một exception giữa `setLocale()` và restore không được làm worker giữ locale cũ. Dùng `try/finally` hoặc middleware reset.
 
 | Cơ chế | Phạm vi phù hợp | Lưu ý |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ $quantity = Number::format(1234567.5, locale: 'vi_VN');
 **Khi dùng.** Dùng cho quantity, count hoặc number không mang đơn vị tiền. Giữ numeric value trong domain; chỉ gọi format tại response/view boundary.
 
 > [!NOTE]
-> Oracle là cùng numeric value có grouping/decimal separator khác theo locale và rounding được khóa bằng test. Không parse lại presentation string để làm input domain nếu chưa biết locale.
+> Khi kiểm tra, cùng numeric value có grouping/decimal separator khác theo locale và rounding được khóa bằng test. Không parse lại presentation string để làm input domain nếu chưa biết locale.
 
 #### `Carbon::translatedFormat(...)`
 
@@ -169,7 +169,7 @@ $label = Carbon::parse($order->created_at)
 **Khi dùng.** Dùng ở presentation boundary sau khi lưu timestamp chuẩn. Tách timezone conversion khỏi locale selection để không suy diễn ngôn ngữ từ timezone.
 
 > [!NOTE]
-> Oracle là cùng timestamp có thể đổi ngày/giờ khi timezone đổi nhưng không đổi instant; test boundary DST và locale thiếu translation riêng.
+> Khi kiểm tra, cùng timestamp có thể đổi ngày/giờ khi timezone đổi nhưng không đổi instant; test boundary DST và locale thiếu translation riêng.
 
 `Number::parse()`, `parseInt()` và `parseFloat()` hiểu dấu thập phân/phân nhóm theo locale; cùng chuỗi có thể cho giá trị khác nhau theo locale. Đây là parser presentation/input, không thay validation: ràng buộc format, range, precision và currency trước khi đưa vào domain. Không chuyển tiền qua float nếu invariant yêu cầu chính xác thập phân.
 
@@ -197,7 +197,7 @@ $label = Number::withLocale('vi_VN', fn () =>
 **Khi dùng.** Dùng khi một execution cần render nhiều locale/currency và muốn tránh truyền option lặp lại. Với request/job có locale từ user, ưu tiên truyền option trực tiếp hoặc bao scope thật ngắn; không giữ mutable default trong singleton/worker.
 
 > [!WARNING]
-> Oracle là exception trong callback vẫn restore locale/currency cũ và callback kế tiếp không thừa hưởng setting của callback trước. `useLocale()`/`useCurrency()` là mutation dài hơn, phải reset ở lifecycle boundary và không được coi là thread/request isolation.
+> Khi kiểm tra, exception trong callback vẫn restore locale/currency cũ và callback kế tiếp không thừa hưởng setting của callback trước. `useLocale()`/`useCurrency()` là mutation dài hơn, phải reset ở lifecycle boundary và không được coi là thread/request isolation.
 
 `Number::useLocale()`/`useCurrency()` đổi default dùng về sau trong process; không đặt theo user trong singleton/long-lived worker nếu không reset. `withLocale()`/`withCurrency()` chạy callback với setting tạm rồi khôi phục setting trước đó, phù hợp code có nhiều locale/currency trong cùng execution. Ưu tiên truyền `locale:`/`in:` trực tiếp vào từng API khi muốn dependency hiển thị ngay tại call site; cả hai cách đều chỉ format, không đổi currency arithmetic hay rounding policy.
 
@@ -221,7 +221,7 @@ $publicCode = Str::random(12);
 **Khi dùng.** Dùng cho mã ngắn hạn hoặc candidate identifier sau khi bổ sung collision check, expiry và rate limit. Với bearer token hoặc secret dài hạn, lưu hash và thiết kế revoke/consume policy riêng.
 
 > [!WARNING]
-> Oracle là hai lần tạo không trả cùng value trong test không deterministic, nhưng database vẫn phải bắt collision. Không ghi value vào log/URL/exception và không coi độ dài random là bằng chứng đã có expiry hoặc authorization.
+> Khi kiểm tra, hai lần tạo không trả cùng value trong test không deterministic, nhưng database vẫn phải bắt collision. Không ghi value vào log/URL/exception và không coi độ dài random là bằng chứng đã có expiry hoặc authorization.
 
 #### `Str::password(...)`
 
@@ -235,7 +235,7 @@ $temporaryPassword = Str::password(20);
 **Khi dùng.** Dùng cho flow cấp mật khẩu tạm thời khi bước kế tiếp gọi `Hash::make()` và ép đổi mật khẩu. Nếu cần token machine-to-machine, dùng token generator/lifecycle phù hợp thay vì biến password thành bearer credential.
 
 > [!WARNING]
-> Oracle là plaintext chỉ tồn tại trong scope gửi/ghi hash được kiểm soát, không xuất hiện trong log hoặc exception; credential hết hạn và bị revoke theo policy. Không đưa password candidate vào URL hoặc queue payload không mã hóa.
+> Khi kiểm tra, plaintext chỉ tồn tại trong scope gửi/ghi hash được kiểm soát, không xuất hiện trong log hoặc exception; credential hết hạn và bị revoke theo policy. Không đưa password candidate vào URL hoặc queue payload không mã hóa.
 
 #### `Str::limit(...)`
 
@@ -249,7 +249,7 @@ $preview = Str::limit($description, 120, '…');
 **Khi dùng.** Dùng cho plain-text preview tại presentation boundary. Với emoji/ngôn ngữ cần grapheme-aware truncation, HTML/Markdown hoặc nội dung cần giữ nguyên link/tag, dùng formatter chuyên biệt trước khi render.
 
 > [!NOTE]
-> Oracle là output không vượt policy length nhưng không được cắt giữa HTML tag hoặc coi là bản tóm tắt ngữ nghĩa. Test Unicode combining mark, emoji và text đã chứa HTML trước khi đưa vào UI.
+> Khi kiểm tra, output không vượt policy length nhưng không được cắt giữa HTML tag hoặc coi là bản tóm tắt ngữ nghĩa. Test Unicode combining mark, emoji và text đã chứa HTML trước khi đưa vào UI.
 
 ### Markdown thành HTML: API tiện nhưng cần policy XSS
 
@@ -277,7 +277,7 @@ $inline = Str::inlineMarkdown($userLabel, ['html_input' => 'strip']);
 **Khi dùng.** Dùng cho label/comment ngắn cần emphasis hoặc link inline. Với body content, dùng `markdown()` và sanitize theo policy đầy đủ.
 
 > [!WARNING]
-> Oracle là input chứa block marker/HTML không làm vỡ layout inline hoặc tạo sink XSS ngoài policy. “Inline” chỉ mô tả output shape, không phải security guarantee.
+> Khi kiểm tra, input chứa block marker/HTML không làm vỡ layout inline hoặc tạo sink XSS ngoài policy. “Inline” chỉ mô tả output shape, không phải security guarantee.
 
 ## So sánh thao tác chuỗi gần nghĩa
 
@@ -294,7 +294,7 @@ $label = trans_choice('invoice.items', $itemCount, ['count' => $itemCount]);
 **Khi dùng.** Dùng cho count-aware UI. Test locale có plural rule khác nhau; không dùng cho phép tính hoặc formatting số.
 
 > [!NOTE]
-> Oracle là count boundary `0`, `1` và nhiều hơn chọn đúng translation segment của locale; placeholder `:count` phải được thay đúng và missing key phải có fallback rõ ràng.
+> Khi kiểm tra, count boundary `0`, `1` và nhiều hơn chọn đúng translation segment của locale; placeholder `:count` phải được thay đúng và missing key phải có fallback rõ ràng.
 
 #### `Number::currency()`
 
@@ -309,7 +309,7 @@ $display = Number::currency(1999.5, in: 'USD', locale: 'en_US');
 **Khi dùng.** Tính toán bằng minor units/decimal domain service rồi mới format; không parse ngược chuỗi đã format để ghi database.
 
 > [!NOTE]
-> Oracle là cùng amount nhưng locale/currency khác tạo string khác nhau theo contract hiển thị; không dùng output string để tính tổng hoặc ghi ngược vào database.
+> Khi kiểm tra, cùng amount nhưng locale/currency khác tạo string khác nhau theo contract hiển thị; không dùng output string để tính tổng hoặc ghi ngược vào database.
 
 #### `Number::parse()`
 
@@ -324,7 +324,7 @@ $amount = Number::parse('1.234,56', locale: 'de_DE');
 **Khi dùng.** Dùng khi nhận số từ form/UI đã biết locale. Validate range/precision sau parse và không dùng float cho tiền exact.
 
 > [!NOTE]
-> Oracle là chuỗi `1.234,56` được parse theo `de_DE` khác `en_US`; input sai locale/precision phải trở thành validation error trước domain calculation.
+> Khi kiểm tra, chuỗi `1.234,56` được parse theo `de_DE` khác `en_US`; input sai locale/precision phải trở thành validation error trước domain calculation.
 
 #### `Str::slug()`
 
@@ -339,7 +339,7 @@ $slug = Str::slug('Laravel nâng cao: Queue & Cache', separator: '-');
 **Khi dùng.** Tạo candidate slug rồi enforce unique bằng database constraint/suffix. Không dùng làm secret hoặc authorization token.
 
 > [!NOTE]
-> Oracle là cùng title tạo candidate slug ổn định theo separator, nhưng hai record trùng title vẫn phải qua unique constraint/collision strategy riêng.
+> Khi kiểm tra, cùng title tạo candidate slug ổn định theo separator, nhưng hai record trùng title vẫn phải qua unique constraint/collision strategy riêng.
 
 #### `Str::of()`
 
@@ -357,7 +357,7 @@ $normalized = Str::of($title)
 **Khi dùng.** Dùng cho pipeline biến đổi local; chốt normalization policy trước khi lưu và không dùng thay validation schema.
 
 > [!NOTE]
-> Oracle là mỗi bước chain trả `Stringable` và output cuối có normalization đúng policy; regex/locale không được bị hiểu nhầm là validation đầy đủ.
+> Khi kiểm tra, mỗi bước chain trả `Stringable` và output cuối có normalization đúng policy; regex/locale không được bị hiểu nhầm là validation đầy đủ.
 
 #### `Str::markdown()`
 
@@ -372,7 +372,7 @@ $html = Str::markdown($markdown, ['html_input' => 'strip']);
 **Khi dùng.** Dùng cho content pipeline có policy HTML rõ; user-generated content cần strip/allowlist và sanitize URL/attributes.
 
 > [!NOTE]
-> Oracle là raw HTML bị strip theo option đã cấu hình và unsafe link bị reject/neutralize theo policy; Markdown render không thay sanitizer cho HTML policy rộng hơn.
+> Khi kiểm tra, raw HTML bị strip theo option đã cấu hình và unsafe link bị reject/neutralize theo policy; Markdown render không thay sanitizer cho HTML policy rộng hơn.
 
 #### `Str::headline()`
 
@@ -387,7 +387,7 @@ $label = Str::headline('payment_status');
 **Khi dùng.** Dùng cho fallback label/admin tooling; UI public nên dùng translation key hoặc label biên tập thủ công.
 
 > [!NOTE]
-> Oracle là delimiter được chuyển thành khoảng trắng và label đọc được; acronym/brand/domain term phải có translation hoặc dictionary riêng nếu heuristic cho kết quả sai.
+> Khi kiểm tra, delimiter được chuyển thành khoảng trắng và label đọc được; acronym/brand/domain term phải có translation hoặc dictionary riêng nếu heuristic cho kết quả sai.
 
 #### `title()`
 
@@ -402,7 +402,7 @@ $label = Str::of('api response status')->title()->toString();
 **Khi dùng.** Dùng cho label tạm/developer-facing text; dùng translation catalog cho nội dung user-facing ổn định.
 
 > [!NOTE]
-> Oracle là title case chỉ áp dụng cho label tạm; text public cần translation key để không phụ thuộc heuristic viết hoa của helper.
+> Khi kiểm tra, title case chỉ áp dụng cho label tạm; text public cần translation key để không phụ thuộc heuristic viết hoa của helper.
 
 | API | Kết quả | Dùng khi | Không nên nhầm với |
 | --- | --- | --- | --- |

@@ -37,7 +37,7 @@
 | `Response::json()` / `header()` | Đọc body/header | Validate schema trước khi dùng field quan trọng |
 | `response()->json()` / `streamJson()` | Trả JSON từ ứng dụng | Đặt status/header/cache policy rõ |
 
-### Outgoing HTTP: xây `PendingRequest`
+## Outgoing HTTP: xây `PendingRequest`
 
 #### `PendingRequest`
 
@@ -116,7 +116,7 @@ $response = Http::withToken($token)->get($endpoint);
 **Khi dùng.** Dùng cho integration bearer auth; quản lý expiry/rotation ở credential layer và không đưa token vào query string.
 
 > [!NOTE]
-> Không log PendingRequest/headers nguyên bản nếu token có thể xuất hiện trong trace.
+> Token phải được cấp ở outbound adapter boundary và bị redact trước mọi log/trace. Tạo test capture cho request để xác nhận `Authorization` không xuất hiện trong log, exception message hoặc retry metadata; thử cả timeout và HTTP 4xx/5xx vì các nhánh lỗi thường được ghi lại khác nhau.
 
 #### `withHeaders($headers)`
 
@@ -130,7 +130,7 @@ $response = Http::withHeaders(['Idempotency-Key' => $operationId])->post($endpoi
 **Khi dùng.** Dùng cho correlation ID, idempotency key hoặc content negotiation do application kiểm soát.
 
 > [!NOTE]
-> Header merge có thể thay đổi signing/content-negotiation contract; chỉ truyền header do application kiểm soát.
+> Assert header cuối cùng sau khi middleware và retry đã chạy: header trùng tên có thể bị replace, còn header nhạy cảm có thể bị chuyển sang provider ngoài ý muốn. Không copy toàn bộ `$request->headers` vào outbound call; chỉ allowlist correlation ID, idempotency key và content-negotiation header do application sinh.
 
 #### `timeout($seconds)`
 
@@ -144,7 +144,7 @@ $response = Http::timeout(3)->get($endpoint);
 **Khi dùng.** Dùng để đặt tổng latency budget; quyết định fallback rõ khi vượt budget.
 
 > [!NOTE]
-> Tổng timeout cần nằm trong request/job deadline; timeout không tự đảm bảo provider chưa xử lý side effect.
+> Khi timeout xảy ra, phân biệt `ConnectionException` trước khi kết nối với timeout sau khi provider có thể đã nhận request. Test tổng deadline nhỏ hơn deadline của job/controller và kiểm tra reconciliation hoặc idempotency key; `timeout()` chỉ dừng chờ ở caller, không hủy side effect đã chạy bên provider.
 
 #### `connectTimeout($seconds)`
 
@@ -161,8 +161,6 @@ $response = Http::connectTimeout(1)->timeout(5)->get($endpoint);
 
 > [!NOTE]
 > Test DNS/TCP/TLS failure riêng với server connect được nhưng trả body chậm. `connectTimeout()` chỉ giới hạn handshake; đặt thêm `timeout()` để request không treo ở read phase và map `ConnectionException` theo deadline job.
-
-## Outgoing HTTP: xây `PendingRequest`
 
 | API | Object | Kết quả | Ghi chú |
 | --- | --- | --- | --- |
@@ -183,16 +181,62 @@ $response = Http::connectTimeout(1)->timeout(5)->get($endpoint);
 | `pool($callback, concurrency: n)` | Facade | Mảng responses/connection exceptions | Concurrent outbound calls; pool không chain được các cấu hình PendingRequest chung |
 | `batch($callback)` (Laravel 13) | Facade → Batch | Results + callback theo vòng đời | Hợp với fan-out cần progress/failure/completion hooks; gọi `send()` một lần |
 
+#### `withOptions($options)`
+
 ```php
-$response = Http::connectTimeout(1)->timeout(5)->get($endpoint);
-// Output: connect fail nhanh trong 1 giây, còn tổng response budget là 5 giây.
+$response = Http::withOptions([
+    'allow_redirects' => false,
+    'http_errors' => false,
+])->get($trustedEndpoint);
+// Output: Guzzle nhận transport options do server cấu hình; redirect ngoài policy không tự được follow.
 ```
+
+**Bản chất.** `withOptions()` truyền option xuống Guzzle cho một `PendingRequest`; nó mở rộng khả năng transport nhưng cũng kéo contract của adapter về implementation cụ thể. Option không tự validate host, scheme, proxy hoặc redirect target.
+
+**Khi dùng.** Dùng cho option cần thiết của integration như redirect policy hoặc TLS/proxy setting đã được cấu hình server-side. Không nhận nguyên mảng option từ request client và không dùng nó để thay authorization/SSRF allowlist.
+
+> [!NOTE]
+> Test redirect chain, option xung đột với middleware và behavior khi provider trả 4xx/5xx. Một `allow_redirects` đúng ở request đầu vẫn không chứng minh hop tiếp theo an toàn nếu policy không kiểm tra lại host/scheme/IP.
+
+#### `withBody($body, $contentType)`
+
+```php
+$response = Http::withBody($xml, 'application/xml')->post($endpoint);
+// Output: raw bytes của $xml được gửi với Content-Type application/xml; Laravel không serialize hay validate schema.
+```
+
+**Bản chất.** `withBody()` gửi raw body theo content type caller cung cấp; khác `asJson()` ở chỗ caller chịu trách nhiệm encoding, charset, canonicalization và schema của payload.
+
+**Khi dùng.** Dùng cho XML, signed payload hoặc protocol không khớp JSON/form-data. Không nối raw body từ input chưa giới hạn kích thước và không dùng `withBody()` để né validation/schema contract.
+
+> [!NOTE]
+> Assert đúng bytes, `Content-Type`/charset và signature input ở fake hoặc sandbox. Payload hợp lệ về cú pháp nhưng sai schema vẫn có thể tạo side effect provider, nên phải map response/failure theo contract riêng.
+
+#### `attach($name, $contents, $filename, $headers)`
+
+```php
+$stream = fopen($privatePath, 'rb');
+
+try {
+    $response = Http::attach('document', $stream, 'document.pdf', [
+        'Content-Type' => 'application/pdf',
+    ])->post($endpoint, ['case_id' => $caseId]);
+} finally {
+    fclose($stream);
+}
+// Output: multipart request gửi file theo stream; file path không xuất hiện trong request payload.
+```
+
+**Bản chất.** `attach()` tạo multipart part từ string hoặc resource; nó không kiểm tra ownership, MIME thật, kích thước hay virus của file. Resource và lifecycle đóng stream thuộc caller.
+
+**Khi dùng.** Dùng cho upload multipart, ưu tiên stream với file lớn và filename do server allowlist/canonicalize. Validate/quarantine file trước khi gửi; không cho client quyết định local path hoặc header tùy ý.
+
+> [!WARNING]
+> Test stream lỗi giữa chừng, file vượt giới hạn, filename chứa path traversal và provider trả 4xx sau khi đã nhận một phần body. Upload retry chỉ an toàn khi provider có idempotency/reconciliation; multipart không tự tạo guarantee “chưa có file nào được tạo”.
 
 Laravel HTTP Client **không tự ném exception chỉ vì status 4xx/5xx**. Kiểm tra status hoặc gọi `throw()` nếu boundary muốn exception. Lỗi connection/timeout là exception riêng.
 
-## URI templates và query parameters
-
-### Middleware, defaults và macro của HTTP factory
+## Middleware, defaults và macro của HTTP factory
 
 #### `boot()`
 
@@ -211,11 +255,9 @@ Http::macro('billing', fn () => Http::baseUrl(config('services.billing.url'))
 // Output: mọi outbound request nhận User-Agent/global options theo policy đã đăng ký trong provider boot.
 ```
 
-**Bản chất.** Middleware theo request dùng khi một integration cần signing, correlation header hoặc biến đổi response riêng. Đăng ký `globalRequestMiddleware`, `globalResponseMiddleware` và `globalOptions` trong provider `boot()` khi đó thực sự là chính sách chung cho mọi outbound call:
+**Bản chất.** `boot()` chạy khi application/provider bootstrap và là nơi đăng ký factory policy hoặc macro bất biến. Nó không phải request boundary; không resolve tenant, token hay thực hiện outbound side effect trong `boot()`.
 
-Macro giúp chuẩn hóa builder (`Http::billing()->post(...)`), nhưng nên để retry, idempotency key và lỗi domain lộ rõ ở call site/service.
-
-**Khi dùng.** Dùng `boot()` để đăng ký outbound middleware/options chung; tránh đặt business side effect trong provider boot.
+**Khi dùng.** Dùng `boot()` để đăng ký global middleware/options hoặc macro dùng chung. Policy theo request, credential và idempotency vẫn phải được gắn ở `PendingRequest` hoặc service adapter.
 
 > [!NOTE]
 > Test một provider khác sau khi boot để phát hiện middleware/header bị áp nhầm toàn cục. Provider boot chỉ đăng ký cấu hình bất biến; tenant, token và correlation ID phải được gắn theo từng `PendingRequest`, không lưu trong singleton mutable.
@@ -240,6 +282,10 @@ $response = Http::billing()->withToken($token)->get('/accounts/'.$accountId);
 > [!NOTE]
 > Macro là global mutable state của HTTP factory: test thứ tự boot, test isolation và behavior khi app reload worker. Macro không được capture tenant/token của request trước; các giá trị đó phải truyền qua `PendingRequest` lúc gọi.
 
+## URI templates và query parameters
+
+#### `withUrlParameters($params)` và `withQueryParameters($params)`
+
 ```php
 $response = Http::withUrlParameters([
     'endpoint' => config('services.docs.base_url'),
@@ -254,32 +300,63 @@ $response = Http::withQueryParameters([
 // Output: URL template/query được build từ server-controlled endpoint và query parameters được encode theo client contract.
 ```
 
+**Bản chất.** `withUrlParameters()` thay biến trong URI template; `withQueryParameters()` thêm query string đã encode. Cả hai chỉ xây URL, không authorize resource, không validate host và không ngăn redirect SSRF.
+
+**Khi dùng.** Dùng khi template/parameter contract đã được server định nghĩa và identifier động đã được allowlist. Không nhận scheme/host từ client; với signed URL hoặc tenant/resource identity, lấy giá trị từ server-trusted context.
+
+> [!WARNING]
+> Test path traversal, encoded separator, host lạ và redirect sang private IP ở từng hop. URL ban đầu đúng allowlist vẫn không đủ nếu provider có thể trả `Location` tới host hoặc scheme khác.
+
 URI template tuân theo RFC 6570; `{+endpoint}` là reserved expansion nên giữ nhiều ký tự của URI. Không cho input client quyết định scheme/host hoặc mở rộng thành URL tùy ý—đó có thể thành SSRF. Với path/query động, validate type/format và allowlist field; query builder hỗ trợ encode nhưng không quyết định API authorization hay filter policy.
 
 Kiểm tra cả redirect chain: host ban đầu hợp lệ vẫn có thể trả `Location` tới host khác hoặc địa chỉ nội bộ. Với endpoint nhận URL bên ngoài, tắt auto-follow (`withOptions(['allow_redirects' => false])`) hoặc dùng redirect policy kiểm tra lại scheme/host/IP ở từng hop; chỉ allowlist hostname ban đầu là chưa đủ.
 
-## Middleware, defaults và macro của HTTP factory
-
-Middleware theo request dùng khi một integration cần signing, correlation header hoặc biến đổi response riêng. Đăng ký `globalRequestMiddleware`, `globalResponseMiddleware` và `globalOptions` trong provider `boot()` khi đó thực sự là chính sách chung cho mọi outbound call:
-
-```php
-// AppServiceProvider::boot()
-Http::globalRequestMiddleware(fn ($request) => $request->withHeader(
-    'User-Agent', config('app.name').'/'.config('app.version')
-));
-
-Http::globalOptions(['allow_redirects' => false]);
-
-Http::macro('billing', fn () => Http::baseUrl(config('services.billing.url'))
-    ->acceptJson()
-    ->connectTimeout(2)
-    ->timeout(5));
-// Output: mọi request billing dùng chung base URL, headers/options và timeout profile đã đăng ký lúc boot.
-```
-
-Macro giúp chuẩn hóa builder (`Http::billing()->post(...)`), nhưng nên để retry, idempotency key và lỗi domain lộ rõ ở call site/service. Global options/middleware ảnh hưởng cả provider khác; không đặt Bearer token, locale hoặc tenant hiện hành vào global mutable state. Redirect policy là quyết định bảo mật/compatibility riêng; tắt redirect toàn cục có thể phá OAuth/provider flows nên chỉ cấu hình khi phù hợp toàn ứng dụng.
+## Middleware policy theo phạm vi
 
 Laravel phát `RequestSending`, `ResponseReceived` và `ConnectionFailed` events. Dùng listener để ghi metric/trace nhẹ theo host allowlist, method, status và correlation; nếu cần duration thì tự đo giữa event gửi/nhận hoặc dùng middleware/instrumentation phù hợp. Đừng log Authorization, full query string, body hay PII. `ResponseReceived` không đồng nghĩa response 2xx—vẫn kiểm tra status; `ConnectionFailed` không có HTTP response để lấy status. Với quan sát sâu hơn, ưu tiên instrumentation có sampling thay vì listener đồng bộ tốn I/O trên mọi request.
+
+#### `globalRequestMiddleware()`, `globalResponseMiddleware()` và `globalOptions()`
+
+```php
+use IlluminateSupportFacadesHttp;
+use IlluminateSupportStr;
+
+Http::globalRequestMiddleware(function ($request) {
+    return $request->withHeader('X-Trace-Id', request()->header('X-Trace-Id', (string) Str::uuid()));
+});
+
+Http::globalResponseMiddleware(function ($response) {
+    return $response;
+});
+
+Http::globalOptions(['allow_redirects' => false]);
+// Output: mọi outbound request nhận cùng policy; request-specific token/tenant vẫn phải gắn ở PendingRequest.
+```
+
+**Bản chất.** Global middleware/options chạy trên HTTP factory và ảnh hưởng mọi outbound request trong process; middleware request có thể sửa PSR-7 request, response middleware có thể quan sát/biến đổi response. Đây là policy toàn cục, không phải hook riêng cho một provider.
+
+**Khi dùng.** Dùng cho policy bất biến như trace, redirect mặc định hoặc metric chung. Với token, tenant, locale và idempotency key, dùng middleware theo request hoặc adapter riêng; tránh biến global state thành nơi lưu context mutable.
+
+> [!WARNING]
+> Test một provider không thuộc feature đang sửa, worker reload và thứ tự middleware. Một global option sai có thể tắt redirect hoặc thay header của OAuth/SDK khác; không coi test của một endpoint là bằng chứng toàn application an toàn.
+
+#### `withRequestMiddleware()` và `withResponseMiddleware()`
+
+```php
+$response = Http::withRequestMiddleware(function ($request) {
+    return $request->withHeader('X-Signature-Version', 'v1');
+})->withResponseMiddleware(function ($response) {
+    return $response;
+})->get($endpoint);
+// Output: middleware chỉ áp dụng cho PendingRequest này; request/response tiếp tục đi qua transport và caller nhận Response.
+```
+
+**Bản chất.** Hai API gắn middleware Guzzle ở phạm vi một `PendingRequest`: request middleware sửa/quan sát PSR-7 request trước transport, response middleware xử lý response sau transport. Chúng không thay status mapping, retry policy hoặc schema validation.
+
+**Khi dùng.** Dùng cho signing, correlation header hoặc instrumentation riêng một provider/request. Giữ middleware thuần, có thứ tự rõ và không capture token/tenant mutable từ request trước; policy dùng chung mới đưa lên global factory.
+
+> [!NOTE]
+> Test middleware chạy đúng một lần trên mỗi attempt và assert behavior khi `retry()` tạo request mới. Không log PSR-7 request/response nguyên bản; body, Authorization và query có thể chứa secret hoặc PII.
 
 ## Retry có ý nghĩa nghiệp vụ
 
@@ -457,20 +534,62 @@ $id = $response->json('data.id');
 > [!NOTE]
 > `json('data.id')` trả `null` cả khi key thiếu lẫn khi provider gửi JSON `null`. Với field bắt buộc, kiểm tra schema/key existence riêng thay vì biến `null` thành ID mặc định.
 
-#### `header($name)`
+#### `header($name)` và `headers()`
 
 ```php
 $retryAfter = $response->header('Retry-After');
 $requestId = $response->header('X-Request-Id');
-// Output: đọc header response dạng string/null; không tự parse duration hay validate provider contract.
+$allHeaders = $response->headers();
+// Output: header() đọc một giá trị; headers() trả toàn bộ header theo dạng map; không tự parse contract.
 ```
 
-**Bản chất.** `header()` đọc một giá trị header từ response outbound; nó không phân biệt header đáng tin với dữ liệu tùy ý, không parse `Retry-After` thành thời gian và không kiểm tra header có phù hợp status hay không.
+**Bản chất.** `header()` đọc một giá trị header, còn `headers()` trả tập header của response outbound. Cả hai không phân biệt header đáng tin với dữ liệu tùy ý, không parse `Retry-After` thành thời gian và không kiểm tra header có phù hợp status hay không.
 
-**Khi dùng.** Dùng để đọc metadata integration như request ID, pagination link hoặc `Retry-After`, sau đó parse/validate theo provider contract. Với header có thể lặp, dùng accessor phù hợp và không đưa raw value vào log/public response.
+**Khi dùng.** Dùng `header()` khi cần một metadata cụ thể như request ID hoặc `Retry-After`; dùng `headers()` để debug/telemetry có allowlist. Sau đó parse/validate theo provider contract, không trả nguyên header map cho client.
 
 > [!NOTE]
-> Test header thiếu, nhiều giá trị, format sai và clock/unit khác nhau. Không retry chỉ vì có `Retry-After`; vẫn phải tôn trọng deadline và idempotency policy.
+> Test header thiếu, nhiều giá trị, format sai và clock/unit khác nhau. Không retry chỉ vì có `Retry-After`; vẫn phải tôn trọng deadline và idempotency policy. Không log toàn bộ `headers()` vì có thể chứa cookie, credential hoặc dữ liệu provider.
+
+#### `body()`, `object()` và `collect()`
+
+```php
+$raw = $response->body();
+$object = $response->object();
+$items = $response->collect('data');
+// Output: body() trả string raw; object() trả object từ JSON; collect() trả Collection để xử lý dữ liệu dạng danh sách.
+```
+
+**Bản chất.** Ba API chọn representation khác nhau của cùng response: `body()` giữ raw bytes/string, `object()` decode JSON thành object và `collect()` decode thành Collection. Chúng không tự xác nhận status, content type hoặc schema nghiệp vụ.
+
+**Khi dùng.** Dùng `body()` cho chữ ký/debug đã redact, `object()` cho payload có contract object rõ và `collect()` khi cần pipeline collection. Kiểm tra status/content-type trước; payload provider không đáng tin không được truyền thẳng vào domain hoặc serialize lại cho client.
+
+> [!NOTE]
+> Test body rỗng, HTML lỗi, JSON malformed, `null` và mảng/object sai shape. Nếu field bắt buộc không tồn tại, fail theo contract thay vì để `object()`/`collect()` tạo representation hợp lệ giả.
+
+#### `throwIf(...)`, `throwUnlessStatus(...)`, `onError(...)` và `toException()`
+
+```php
+use IlluminateHttpClientResponse;
+use IlluminateSupportFacadesHttp;
+
+$response = Http::get($endpoint)
+    ->throwIf(fn (Response $response) => $response->status() === 429)
+    ->onError(function (Response $response): void {
+        reportProviderFailure($response->status());
+    });
+
+if ($response->failed()) {
+    throw $response->toException();
+}
+// Output: callback chỉ chạy theo failure condition; toException() tạo RequestException giữ response để caller map tiếp.
+```
+
+**Bản chất.** `throwIf()` ném theo điều kiện, `throwUnlessStatus()` ném nếu status không thuộc allowlist, `onError()` chạy side effect khi response failed nhưng vẫn trả response, còn `toException()` tạo exception từ response để caller chủ động throw. Chúng không xử lý `ConnectionException` khi chưa có HTTP response.
+
+**Khi dùng.** Dùng `throwUnlessStatus()` cho contract status hẹp, `throwIf()` cho policy như 429, `onError()` cho metric nhẹ và `toException()` ở adapter boundary cần exception thống nhất. Không đặt payment/retry/mutation vào `onError()` nếu callback có thể chạy nhiều lần.
+
+> [!WARNING]
+> Test status khớp/không khớp, callback chạy đúng số lần, response 4xx/5xx và connection timeout. Redact body trước `report`, giữ nguyên status để domain mapper phân biệt 401/404/409/429/5xx; đừng biến callback “đã ghi log” thành bằng chứng request đã thành công.
 
 | 429 | `status()`, `header('Retry-After')` | Tôn trọng quota/backoff; giới hạn deadline tổng |
 | 5xx | `serverError()` | Retry chỉ với operation idempotent; ghi metric provider |
@@ -574,10 +693,9 @@ $results = Http::batch(fn (Batch $batch) => [
 
 ## `Http::fake()` và chặn network ngoài ý muốn
 
-#### `Http::fake()` và `preventStrayRequests()`
+#### `Http::fake()`
 
 ```php
-Http::preventStrayRequests();
 Http::fake([
     'billing.example.test/*' => Http::response(
         ['data' => ['id' => 'ch_1']],
@@ -595,7 +713,7 @@ Http::assertSent(fn (\Illuminate\Http\Client\Request $request): bool =>
     && $request['amount'] === 500
     && $request->header('Idempotency-Key') === ['op-42']
 );
-// Output: không có network thật; request shape và response 201 đều được kiểm soát.
+// Output: transport thật được thay bằng fake; request shape và response 201 đều được kiểm soát.
 ```
 
 **Bản chất.** `Http::fake()` thay transport thật bằng fake response; pattern không match có thể thành stray request nếu không bật `preventStrayRequests()`.
@@ -605,14 +723,28 @@ Http::assertSent(fn (\Illuminate\Http\Client\Request $request): bool =>
 > [!NOTE]
 > Fake response đúng không chứng minh integration đúng: vẫn cần test contract/provider sandbox cho serialization, auth header, timeout và retry.
 
-**Bản chất.** `Http::fake()` thay transport thật ở HTTP factory; `preventStrayRequests()` đặt fail-closed cho request không match fake. Fake không mô phỏng DNS, TLS, proxy, provider schema hoặc timing thật.
+#### `Http::preventStrayRequests()`
 
-**Khi dùng.** Dùng fake cho unit/feature test deterministic, khai báo pattern hẹp và assert request outbound. Dành contract test/provider sandbox cho serialization, authentication, timeout, retry và response schema quan trọng.
+```php
+Http::preventStrayRequests();
+Http::fake([
+    'billing.example.test/*' => Http::response(['ok' => true], 200),
+]);
+
+Http::get('https://unknown.example.test/health');
+// Output: request không khớp fake bị fail ngay; test không âm thầm gọi network thật.
+```
+
+**Bản chất.** `preventStrayRequests()` đặt HTTP fake factory ở chế độ fail-closed: request không match pattern fake sẽ bị từ chối thay vì đi ra network. Nó không kiểm tra provider schema, DNS, TLS hoặc production connectivity.
+
+**Khi dùng.** Gọi trong test suite có outbound HTTP để phát hiện URL/host chưa khai báo; kết hợp pattern hẹp và `Http::assertSent()`. Dành contract test/provider sandbox cho serialization, authentication, timeout, retry và response schema quan trọng.
 
 > [!WARNING]
-> Pattern fake quá rộng có thể che URL sai hoặc request tới host ngoài ý muốn. Test cả request không match, sequence cạn, exception connection và idempotency header; không coi fake pass là integration proof.
+> Test ít nhất một request không match để chứng minh test fail-closed. Pattern fake quá rộng vẫn có thể che URL sai; `preventStrayRequests()` không biến fake pass thành integration proof.
 
 ### Response sequence để mô phỏng retry
+
+#### `Http::sequence()`
 
 ```php
 Http::preventStrayRequests();
@@ -641,6 +773,8 @@ Http::assertSentCount(2);
 Dùng `Http::sequence()` để mô phỏng response theo thứ tự attempt. Nếu sequence hết response, test phải fail rõ; không dùng sequence để che việc production code retry vô hạn.
 
 ### Deferred outbound call
+
+#### `defer()`
 
 ```php
 Http::batch(fn (\Illuminate\Http\Client\Batch $batch) => [
@@ -759,7 +893,7 @@ return response()->download(
 **Khi dùng.** Dùng khi client cần tải file; authorize trước khi resolve path và canonicalize filename từ dữ liệu server.
 
 > [!NOTE]
-> Không cho client chọn filesystem path; kiểm tra ownership, MIME và kích thước trước khi phát file.
+> Với path không thuộc allowlist, record khác owner hoặc file vượt giới hạn, request phải bị từ chối trước khi mở stream; không để lỗi filesystem tiết lộ absolute path. Assert `Content-Disposition`, MIME và kích thước cuối cùng thay vì tin filename do client gửi.
 
 #### `response()->file($path, $headers)`
 
@@ -794,7 +928,7 @@ return response()->streamDownload(function (): void {
 **Khi dùng.** Dùng cho export lớn; query theo chunk/cursor, xử lý client disconnect và không giữ toàn bộ dataset trong memory.
 
 > [!NOTE]
-> Streaming giảm memory nhưng không tạo durability; export có thể cần job/outbox nếu phải resume hoặc retry.
+> Khi callback ném exception hoặc client ngắt kết nối sau khi đã gửi bytes, response không thể quay lại thành JSON lỗi và export không tự resume. Với file cần tải lại hoặc audit được, ghi export job/state trước rồi phát file từ artifact đã hoàn tất.
 
 #### `response()->streamJson($data)`
 
@@ -889,7 +1023,7 @@ $response = Http::timeout(3)->retry(2, 100)->get($endpoint);
 **Khi dùng.** Dùng `cache.headers` và ETag cho representation công khai, ổn định; dùng `private`/`no-store` cho response phụ thuộc user, tenant, cookie hoặc Authorization.
 
 > [!WARNING]
-> timeout giới hạn thời gian; retry chỉ an toàn với operation idempotent hoặc có idempotency key.
+> Conditional cache phải trả `304` khi ETag khớp và không được chia sẻ representation giữa tenant/session khác nhau. Timeout hoặc retry của request sinh dữ liệu không chứng minh cache an toàn; chỉ retry khi operation idempotent hoặc có idempotency key ổn định.
 
 ## Tham khảo
 

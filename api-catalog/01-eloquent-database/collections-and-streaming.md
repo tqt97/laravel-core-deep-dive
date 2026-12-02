@@ -46,7 +46,7 @@ $open = $orders->where('status', 'open')->values();
 **Khi dùng.** Dùng cho tập nhỏ/vừa hoặc dữ liệu đã hydrate; chuyển filter/aggregate xuống DB khi semantics có thể thực hiện bằng SQL.
 
 > [!NOTE]
-> `get()->filter()` đã đọc toàn bộ result trước khi filter; đừng dùng nó cho export lớn.
+> Với `get()->filter()`, query count vẫn là 1 nhưng peak memory chứa toàn bộ result trước khi lọc. Nếu filter được đẩy xuống Builder, số row/bytes trả về phải giảm; đây là tiêu chí chọn API cho export lớn.
 
 #### `filter()`
 
@@ -193,10 +193,10 @@ $matching = collect($alreadyLoaded)->firstOrFail(
 
 **Bản chất.** `partition()` trả đúng hai Collection theo predicate, khác `filter()` ở chỗ giữ cả nhánh true và false.
 
-**Khi dùng.** Dùng khi cả hai nhánh cần dùng lại cùng collection đã materialize. Oracle: nếu dataset tăng vượt memory budget, chuyển predicate xuống SQL hoặc stream; `partition()` không làm giảm số row đã đọc từ DB.
+**Khi dùng.** Dùng khi cả hai nhánh cần dùng lại cùng collection đã materialize. Nếu dataset vượt memory budget, chuyển predicate xuống SQL hoặc stream; `partition()` không làm giảm số row đã đọc từ DB.
 
 > [!NOTE]
-> Callback chạy cho từng item đã materialize; partition không giảm số row database đã đọc.
+> Callback phải chạy đúng một lần trên từng item đã materialize và hai partition phải chứa đủ tổng số item ban đầu. `partition()` không giảm số row database đã đọc; muốn giảm input phải lọc ở Builder trước.
 
 #### `keyBy($key)`
 
@@ -210,7 +210,7 @@ $ordersById = collect($orders)->keyBy('id');
 **Khi dùng.** Dùng cho lookup O(1) trong tập đã load; dùng `groupBy()` nếu cần giữ mọi item có cùng key.
 
 > [!NOTE]
-> Nếu key là business identity, enforce uniqueness ở DB trước khi biến thành map.
+> Nếu key là business identity, assertion phải phát hiện duplicate trước khi biến thành map; `keyBy()` tự giữ item sau cùng nên có thể che mất dữ liệu trùng. Unique index ở DB mới bảo vệ invariant giữa nhiều request.
 
 #### `mapWithKeys($callback)`
 
@@ -254,7 +254,7 @@ $users = collect($models)->ensure(User::class);
 **Khi dùng.** Dùng sau boundary đã tạo object; không dùng để tin tưởng payload client mà chưa validate.
 
 > [!NOTE]
-> Với collection rỗng, ensure không chứng minh rằng nguồn ban đầu có dữ liệu.
+> Với collection rỗng, `ensure()` vẫn pass vì không có item để kiểm tra. Nếu invariant yêu cầu phải có dữ liệu, ghép `isNotEmpty()`/`sole()` và viết test riêng cho input rỗng.
 
 #### `pipe($callback)`
 
@@ -362,7 +362,7 @@ $orders = Order::query()->get()->lazy()->take(100);
 **Khi dùng.** Dùng để trì hoãn transform cho đến khi consumer thực sự duyệt; với DB lớn, đo peak memory và chuyển sang `cursor()`/`lazy()` trên Builder nếu collection đã materialize gây OOM.
 
 > [!NOTE]
-> `Collection::lazy()` chỉ trì hoãn iteration trên dữ liệu đã có; `collect($query->get())->lazy()` vẫn trả toàn bộ row về memory trước. Oracle: đo peak memory và query count để phân biệt nó với `cursor()`/`lazyById()`.
+> `Collection::lazy()` chỉ trì hoãn iteration trên dữ liệu đã có; `collect($query->get())->lazy()` vẫn trả toàn bộ row về memory trước. Hãy đo peak memory và query count để phân biệt nó với `cursor()`/`lazyById()`.
 
 #### `LazyCollection::make($generator)`
 
@@ -409,10 +409,10 @@ foreach ($orders as $order) {
 
 **Bản chất.** `cursor()` dùng LazyCollection để hydrate từng model và không eager load relations. PDO/driver có thể buffering nên cần đo trên topology thật.
 
-**Khi dùng.** Dùng cho scan read-only tuần tự không cần eager load. Oracle: nếu cần relation eager load, update/delete cùng tập hoặc checkpoint/resume, chọn `lazyById()` thay vì `cursor()`.
+**Khi dùng.** Dùng cho scan read-only tuần tự không cần eager load. Nếu cần relation eager load, update/delete cùng tập hoặc checkpoint/resume, chọn `lazyById()` thay vì `cursor()`.
 
 > [!NOTE]
-> Cursor source thường không thích hợp với eager loading; preload relation cần chiến lược khác.
+> Truy cập relation trong vòng lặp `cursor()` phải giữ query count ở mức dự kiến; nếu mỗi model phát thêm query, đó là N+1. Khi cần eager load theo batch, chuyển sang `lazy()`/`lazyById()` và đo memory trên driver thật.
 
 #### `lazy($chunkSize)`
 
@@ -426,7 +426,7 @@ $ids = User::query()->where('active', true)->lazy(500)
 
 **Bản chất.** `lazy()` trên Eloquent Builder thực hiện nhiều query theo batch rồi trả về `LazyCollection`, khác `cursor()` ở chỗ mỗi batch có thể eager load relation và giải phóng model batch trước.
 
-**Khi dùng.** Dùng khi muốn giữ memory ổn định bằng các query chunk và predicate/order ổn định. Khi callback thay đổi key/filter, `lazy()` có thể skip/duplicate; dùng `lazyById()` và lưu checkpoint để có oracle rõ.
+**Khi dùng.** Dùng khi muốn giữ memory ổn định bằng các query chunk và predicate/order ổn định. Khi callback thay đổi key/filter, `lazy()` có thể skip/duplicate; dùng `lazyById()` và lưu checkpoint để có tiêu chí kiểm chứng rõ.
 
 > [!NOTE]
 > `lazy()` không phải snapshot; row insert/delete giữa các batch có thể làm kết quả thay đổi.
@@ -463,6 +463,21 @@ $groups = collect(['a', 'a', 'b', 'b', 'a'])
 > [!NOTE]
 > `chunkBy()` không tự sort input; cùng một key xuất hiện ở hai đoạn sẽ tạo hai chunk khác nhau.
 
+#### `groupBy($groupBy)`
+
+```php
+$byStatus = collect(['new', 'paid', 'new'])
+    ->groupBy(fn (string $status) => $status);
+// Output: mọi occurrence cùng key được gom chung: new => ['new', 'new']; paid => ['paid'].
+```
+
+**Bản chất.** `groupBy()` materialize map theo key và gom mọi item cùng key, không giữ khái niệm “đoạn liên tiếp” như `chunkBy()`. Nó chạy trong PHP trên tập đã có trong memory.
+
+**Khi dùng.** Dùng cho nhóm nhỏ cần truy cập theo key; nếu mục tiêu là aggregate/filter ở database hoặc dữ liệu lớn, dùng SQL `GROUP BY` hoặc stream/chunk phù hợp.
+
+> [!NOTE]
+> Cùng một key xuất hiện ở đầu và cuối input phải nằm trong cùng group; nếu cần giữ hai đoạn riêng, chọn `chunkBy()` thay vì `groupBy()`.
+
 | `API` | Hành vi | Chọn khi |
 | `---` | --- | --- |
 | `collect($items)` | Tạo Collection đã materialized | Nguồn vốn nhỏ hoặc đã ở memory |
@@ -492,7 +507,44 @@ Lazy pipeline chỉ chạy khi iterate/terminal được gọi. Với generator 
 
 `tapEach()` khác `each()`: callback của `tapEach()` chỉ chạy khi phần tử được consumer kéo qua, còn `each()` thực thi ngay toàn bộ lượt duyệt. Dùng `tapEach()` cho metric/progress khi stream thực sự được tiêu thụ; tránh gửi notification/thanh toán trong callback vì terminal hoặc replay có thể khiến side effect chạy nhiều lần.
 
+#### `each($callback)`
+
+```php
+$seen = [];
+collect(['new', 'paid'])->each(function (string $status) use (&$seen): void {
+    $seen[] = $status;
+});
+// Output: callback chạy ngay cho toàn bộ item; $seen === ['new', 'paid'] và method trả lại collection.
+```
+
+**Bản chất.** `each()` là terminal iteration eager trên Collection; callback chạy trong lượt gọi hiện tại và collection được trả lại để tiếp tục chain. Với `LazyCollection`, việc gọi terminal này bắt đầu tiêu thụ nguồn.
+
+**Khi dùng.** Dùng cho side effect đã được giới hạn và idempotent trên tập đã materialize; dùng `tapEach()` nếu muốn side effect chỉ chạy theo lượng item consumer thực sự lấy.
+
+> [!WARNING]
+> Retry hoặc gọi lại `each()` sẽ lặp side effect. Không đặt thanh toán/gửi notification không idempotent trong callback nếu không có deduplication key.
+
 `remember()` cho phép đọc lại LazyCollection bằng cách cache các item đã yield. Đây là cache trong memory theo số item đã đi qua: tiện khi nguồn chỉ đọc được một lần nhưng cần replay tập nhỏ, còn với export lớn có thể phá mục tiêu tiết kiệm memory của lazy pipeline. Đừng nhầm với `Cache::remember()` vốn lưu giá trị trong cache store.
+
+#### `remember()`
+
+```php
+$source = LazyCollection::make(function (): Generator {
+    yield from ['a', 'b', 'c'];
+});
+
+$replayable = $source->remember();
+$firstPass = $replayable->take(2)->all();
+$secondPass = $replayable->all();
+// Output: item đã yield được cache để lần đọc sau dùng lại; cache tăng theo số item đã tiêu thụ.
+```
+
+**Bản chất.** `remember()` đặt một lớp cache trong memory trên `LazyCollection`, giúp replay các item đã được yield từ nguồn one-shot. Nó không tạo persistent cache và không làm nguồn bên ngoài trở nên idempotent.
+
+**Khi dùng.** Dùng cho stream nhỏ cần đọc lại trong cùng process; không dùng cho export lớn hoặc worker sống lâu nếu số item không có bounded limit.
+
+> [!WARNING]
+> Hãy đo `memory_get_peak_usage()` khi replay một stream lớn; nếu memory tăng theo số item đã đọc, đó là semantics đúng của `remember()`, không phải lazy pipeline còn bounded.
 
 ```php
 Order::query()
@@ -568,7 +620,7 @@ $bySku = collect($products)->keyBy('sku');
 **Khi dùng.** Dùng cho lookup trong memory sau khi đã quyết định semantics duplicate.
 
 > [!NOTE]
-> Nếu duplicate là bất thường, log/throw trước keyBy thay vì âm thầm mất item.
+> Nếu duplicate là bất thường, test input có hai item cùng key và yêu cầu log/throw trước khi map; nếu không, kết quả chỉ còn item sau cùng và mất bằng chứng item đầu.
 
 #### `ensure()`
 

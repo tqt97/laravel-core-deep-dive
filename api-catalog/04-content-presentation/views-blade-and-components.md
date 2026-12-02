@@ -59,7 +59,7 @@ return $view->with('canRefund', $request->user()->can('refund', $order));
 **Khi dùng.** Dùng `view()` ở controller cho response thông thường; dùng `View::make()` khi cần thao tác view instance trước khi return hoặc trong abstraction presentation. Truyền DTO/allowlist thay vì cả aggregate graph.
 
 > [!NOTE]
-> Oracle là policy/query đã chạy trước khi view được tạo và template nhận đúng data shape; view test không được coi là bằng chứng authorization hoặc browser rendering.
+> Khi kiểm tra, policy/query đã chạy trước khi view được tạo và template nhận đúng data shape; view test không được coi là bằng chứng authorization hoặc browser rendering.
 
 #### `View::with($key, $value)`
 
@@ -75,7 +75,7 @@ return $view;
 **Khi dùng.** Dùng cho presentation data nhỏ thuộc đúng view response. Nếu nhiều controller/partial cùng cần data, chọn explicit view model hoặc composer có query budget rõ thay vì chain `with()` rải rác.
 
 > [!NOTE]
-> Oracle là cùng view khác request không nhìn thấy key đã `with()` ở request trước; key collision phải được test vì giá trị thêm sau có thể ghi đè data cùng tên. `with()` không phải dependency injection hoặc policy boundary.
+> Khi kiểm tra, cùng view khác request không nhìn thấy key đã `with()` ở request trước; key collision phải được test vì giá trị thêm sau có thể ghi đè data cùng tên. `with()` không phải dependency injection hoặc policy boundary.
 
 | API | Kết quả | Dùng khi / lưu ý |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ if (View::exists('themes.'.$theme.'.orders.show')) {
 **Khi dùng.** Dùng cho theme/package fallback với danh sách view server-controlled. Không nhận view name tùy ý từ request để tránh path/view probing hoặc chọn template ngoài policy.
 
 > [!NOTE]
-> Oracle là fallback chỉ chọn view trong allowlist và view tồn tại nhưng render lỗi vẫn đi qua error path riêng. `true` không phải bằng chứng template tương thích với `$data`.
+> Khi kiểm tra, fallback chỉ chọn view trong allowlist và view tồn tại nhưng render lỗi vẫn đi qua error path riêng. `true` không phải bằng chứng template tương thích với `$data`.
 
 #### `View::first(...)`
 
@@ -116,7 +116,7 @@ return View::first(
 **Khi dùng.** Dùng cho override theo package/theme với candidate names do server kiểm soát. Giữ fallback deterministic để deploy không thay đổi UI âm thầm.
 
 > [!WARNING]
-> Oracle là custom view tồn tại thì default không render; khi custom thiếu, default phải tương thích cùng data contract. Không để user tự đưa candidate view name.
+> Khi kiểm tra, custom view tồn tại thì default không render; khi custom thiếu, default phải tương thích cùng data contract. Không để user tự đưa candidate view name.
 
 #### `View::renderWhen(...)`
 
@@ -134,7 +134,7 @@ $html = View::renderWhen(
 **Khi dùng.** Dùng cho email/fragment/composed markup khi caller thật sự cần string. Với HTTP page response, trả view trực tiếp để giữ response/header/cache contract rõ.
 
 > [!NOTE]
-> Oracle là condition false không query/mutate trong template và condition true render đúng data shape. Không dùng rendered string làm nơi chứa business side effect.
+> Khi kiểm tra, condition false không query/mutate trong template và condition true render đúng data shape. Không dùng rendered string làm nơi chứa business side effect.
 
 Controller nên resolve resource/authorize, sau đó truyền presentation data rõ ràng. Template không nên tự gọi query builder hoặc service mutation; điều đó làm query count, failure behavior và policy khó nhìn thấy ở route boundary.
 
@@ -155,7 +155,7 @@ View::composer('layouts.navigation', NavigationComposer::class);
 **Khi dùng.** Share scalar/config ổn định; dùng composer cho data dùng chung theo nhóm view và truyền trực tiếp data theo trang khi có ownership rõ.
 
 > [!NOTE]
-> Oracle là view thường nhận `brandName`, còn composer không chạy khi `layouts.navigation` không xuất hiện. Dữ liệu theo user/tenant phải được scope theo request và không được rò sang long-lived worker.
+> Khi kiểm tra, view thường nhận `brandName`, còn composer không chạy khi `layouts.navigation` không xuất hiện. Dữ liệu theo user/tenant phải được scope theo request và không được rò sang long-lived worker.
 
 #### `View::composer(...)`
 
@@ -169,7 +169,7 @@ View::composer('layouts.navigation', NavigationComposer::class);
 **Khi dùng.** Dùng cho aggregate nhẹ, query đã batch và data ownership rõ của một nhóm view. Với page-specific data, truyền từ controller/service để query budget nhìn thấy ở call site.
 
 > [!WARNING]
-> Oracle là render nested/loop không làm query count tăng theo số item; composer throw phải đi qua error policy của response. Không đặt mutation/dispatch trong composer vì render có thể lặp.
+> Khi kiểm tra, render nested/loop không làm query count tăng theo số item; composer throw phải đi qua error policy của response. Không đặt mutation/dispatch trong composer vì render có thể lặp.
 
 #### `View::creator(...)`
 
@@ -185,7 +185,7 @@ View::creator('orders.show', function ($view): void {
 **Khi dùng.** Dùng `creator()` cho metadata/presentation default phải có ngay khi view instance được tạo, chẳng hạn feature flag hiển thị hoặc label tĩnh. Nếu data phụ thuộc query/render context, chuyển sang composer hoặc truyền explicit để lifecycle và query budget nhìn thấy được.
 
 > [!NOTE]
-> Oracle là creator chạy cả khi view chưa render xong hoặc render bị bỏ; side effect của callback vì vậy không được coi là “view đã hiển thị cho user”.
+> Khi kiểm tra, creator chạy cả khi view chưa render xong hoặc render bị bỏ; side effect của callback vì vậy không được coi là “view đã hiển thị cho user”.
 
 - `View::share` đặt data cho nhiều view; chỉ chia sẻ giá trị nhỏ, ổn định. Đừng share toàn bộ authenticated model/request state trong app long-lived.
 - `View::composer` chạy khi view sắp được render; hợp để gom presentation data dùng lặp lại trên một nhóm view. Composer có thể render nhiều lần và tạo N+1 nếu query không được batch/cache.
@@ -216,7 +216,7 @@ Nếu navigation cần số unread, hãy tải aggregate có giới hạn hoặc
 **Khi dùng.** Dùng cho text mặc định trong Blade. Với JavaScript/JSON, dùng `Js::from()`; với URL, dùng URL builder/attribute policy thay vì nối chuỗi raw.
 
 > [!WARNING]
-> Oracle là input chứa `<script>` chỉ xuất hiện như text trong HTML; test riêng các sink khác vì escaping HTML text không bảo vệ mọi context.
+> Khi kiểm tra, input chứa `<script>` chỉ xuất hiện như text trong HTML; test riêng các sink khác vì escaping HTML text không bảo vệ mọi context.
 
 #### `{!! $html !!}`
 
@@ -230,18 +230,11 @@ Nếu navigation cần số unread, hãy tải aggregate có giới hạn hoặc
 **Khi dùng.** Chỉ dùng cho output từ sanitizer/renderer server-controlled. Không dùng trực tiếp với user input, translation chưa kiểm soát hoặc Markdown chưa qua policy.
 
 > [!WARNING]
-> Oracle là payload chứa event handler, unsafe URL và raw tag bị sanitizer loại bỏ trước khi tới Blade. Nếu không có sanitizer evidence, dùng `{{ }}`.
+> Khi kiểm tra, payload chứa event handler, unsafe URL và raw tag bị sanitizer loại bỏ trước khi tới Blade. Nếu không có sanitizer evidence, dùng `{{ }}`.
 
 `{{ }}` escape output theo HTML context, giúp giảm XSS khi hiển thị text. `{!! !!}` chủ động bỏ escaping; chỉ dùng với HTML đã sanitize bằng allowlist phù hợp. Trusted HTML storage vẫn có thể trở thành nguy hiểm khi sanitizer/policy đổi; cân nhắc sanitize lúc render theo policy hiện hành.
 
-Escaping HTML text không tự bảo vệ mọi context: JavaScript, CSS, URL, event-handler attribute và JSON cần encoding phù hợp. Dùng `Js::from()` khi truyền data PHP an toàn vào JavaScript; không tự nối giá trị user vào `<script>`.
-
-```blade
-<script>
-    const chartData = {{ Illuminate\Support\Js::from($chartData) }};
-</script>
-{{-- Output: chartData được serialize cho JavaScript mà không nối chuỗi thủ công. --}}
-```
+Escaping HTML text không tự bảo vệ mọi context: JavaScript, CSS, URL, event-handler attribute và JSON cần encoding phù hợp. Dùng `Js::from()` khi truyền data PHP an toàn vào JavaScript; card `Js::from` bên dưới giữ sample duy nhất cho boundary này. Không tự nối giá trị user vào `<script>`.
 
 ## Components, props, slots và attribute bag
 
@@ -293,7 +286,7 @@ Component class/anonymous component giúp tái sử dụng markup với contract
 **Khi dùng.** Dùng cho component nhỏ có props rõ ràng. Validate/normalize giá trị ở component class hoặc caller; không coi `@props` là request validation.
 
 > [!NOTE]
-> Oracle là prop thiếu bắt buộc hoặc sai type có outcome rõ, caller attributes không bị nuốt vào message và text prop được escape khi render.
+> Khi kiểm tra, prop thiếu bắt buộc hoặc sai type có outcome rõ, caller attributes không bị nuốt vào message và text prop được escape khi render.
 
 #### `@aware([...])`
 
@@ -314,7 +307,7 @@ Component class/anonymous component giúp tái sử dụng markup với contract
 **Khi dùng.** Dùng cho component tree như menu/item cần shared visual context. Nếu child phụ thuộc authorization/business state, truyền data rõ hoặc dùng policy ở ngoài component tree.
 
 > [!WARNING]
-> Oracle là child render độc lập phải có fallback khi không nằm trong parent aware context; không dùng `@aware` làm hidden dependency cho dữ liệu bảo mật.
+> Khi kiểm tra, child render độc lập phải có fallback khi không nằm trong parent aware context; không dùng `@aware` làm hidden dependency cho dữ liệu bảo mật.
 
 #### `$attributes->merge(...)`
 
@@ -330,7 +323,7 @@ Component class/anonymous component giúp tái sử dụng markup với contract
 **Khi dùng.** Dùng để tạo component có API HTML nhất quán. Whitelist/normalize `href`, `target`, `data-*` và style nếu caller có thể chịu ảnh hưởng từ user input.
 
 > [!NOTE]
-> Oracle là caller override không thể đổi `type`/class theo cách phá contract hoặc chèn unsafe attribute; test cả default, override và slot escaping.
+> Khi kiểm tra, caller override không thể đổi `type`/class theo cách phá contract hoặc chèn unsafe attribute; test cả default, override và slot escaping.
 
 ## Layouts, sections và stacks
 
@@ -359,7 +352,7 @@ Component class/anonymous component giúp tái sử dụng markup với contract
 **Khi dùng.** Dùng cho page-level layout có vùng cố định. Với block UI tái sử dụng độc lập, component/slot thường làm ownership và input contract rõ hơn.
 
 > [!NOTE]
-> Oracle là section name khớp `@yield` và layout không mất default content khi section optional. Đổi tên section là breaking change đối với layout/view pair.
+> Khi kiểm tra, section name khớp `@yield` và layout không mất default content khi section optional. Đổi tên section là breaking change đối với layout/view pair.
 
 #### `@push` và `@stack`
 
@@ -379,7 +372,7 @@ Component class/anonymous component giúp tái sử dụng markup với contract
 **Khi dùng.** Dùng cho asset/inline script phụ thuộc page/component. Đặt `@stack` ở vị trí layout ổn định và dùng `@once`/`@pushOnce` khi script không được lặp.
 
 > [!WARNING]
-> Oracle là script xuất hiện đúng vị trí/thứ tự và không bị nhân bản khi component lặp. Không đặt secret hoặc authorization logic trong pushed client script.
+> Khi kiểm tra, script xuất hiện đúng vị trí/thứ tự và không bị nhân bản khi component lặp. Không đặt secret hoặc authorization logic trong pushed client script.
 
 #### `@once` và `@pushOnce`
 
@@ -395,7 +388,7 @@ Component class/anonymous component giúp tái sử dụng markup với contract
 **Khi dùng.** Dùng cho script/style hoặc markup cần đăng ký một lần khi component xuất hiện nhiều lần. Với asset dependency có thứ tự phức tạp, dùng Vite entry/bundle rõ ràng thay vì dựa vào thứ tự incidental của stack.
 
 > [!NOTE]
-> Oracle là render một component một lần và nhiều lần đều tạo đúng số script mong muốn, nhưng layout vẫn phải có `@stack` tương ứng. Guard này không thay CSP nonce, cache invalidation hoặc đảm bảo script đã load thành công trong browser.
+> Khi kiểm tra, render một component một lần và nhiều lần đều tạo đúng số script mong muốn, nhưng layout vẫn phải có `@stack` tương ứng. Guard này không thay CSP nonce, cache invalidation hoặc đảm bảo script đã load thành công trong browser.
 
 `@pushOnce`/`@once` tránh đăng ký asset/markup lặp trong lần render tree phù hợp; dùng identifier ổn định khi nhiều component push cùng nội dung. Không dựa stack như dependency loader có thứ tự bất kỳ: vị trí `@stack` quyết định HTML output order.
 
@@ -421,7 +414,7 @@ Blade::if('subscribed', fn (User $user) => $user->subscribed('pro'));
 **Khi dùng.** Dùng cho điều kiện lặp lại trong presentation. Quyền thật vẫn phải kiểm tra ở route/controller/Policy; tránh query DB hoặc mutate state trong predicate.
 
 > [!NOTE]
-> Oracle là predicate được gọi ở thời điểm render và chỉ nhánh đúng được sinh HTML; người dùng không có quyền vẫn phải bị chặn ở route/policy dù markup bị ẩn.
+> Khi kiểm tra, predicate được gọi ở thời điểm render và chỉ nhánh đúng được sinh HTML; người dùng không có quyền vẫn phải bị chặn ở route/policy dù markup bị ẩn.
 
 #### `Blade::directive()`
 
@@ -439,7 +432,7 @@ Blade::directive('money', function (string $expression): string {
 **Khi dùng.** Dùng cho syntax nhỏ, ổn định và có test compile/render. Nếu logic lớn, tạo component/view model/directive class thay vì nhúng PHP string khó refactor.
 
 > [!NOTE]
-> Oracle là directive compile thành PHP hợp lệ và giá trị output được escape; đổi implementation phải clear/recompile view cache trước khi kiểm tra production artifact.
+> Khi kiểm tra, directive compile thành PHP hợp lệ và giá trị output được escape; đổi implementation phải clear/recompile view cache trước khi kiểm tra production artifact.
 
 #### `Blade::render($template, $data)`
 
@@ -458,7 +451,7 @@ $html = Blade::render(
 **Khi dùng.** Dùng cho template nội bộ đã được kiểm soát. Không nhận template từ user/CMS; truyền nội dung động qua data và tránh `{!! !!}` nếu chưa sanitize.
 
 > [!NOTE]
-> Oracle là `{{ $title }}` escape text trong output còn directive/PHP trong template vẫn được thực thi. Template phải là source server-controlled; data user chỉ đi qua `$data`.
+> Khi kiểm tra, `{{ $title }}` escape text trong output còn directive/PHP trong template vẫn được thực thi. Template phải là source server-controlled; data user chỉ đi qua `$data`.
 
 #### `fragmentIf()`
 
@@ -474,7 +467,7 @@ $response = view('dashboard', ['users' => $users])
 **Khi dùng.** Dùng cho Turbo/htmx partial refresh. Giữ cùng data authorization và cache variation như full page; không cache fragment user-specific bằng URL chung.
 
 > [!NOTE]
-> Oracle là header điều kiện trả đúng fragment `user-list`, còn request thường trả full view; authorization và cache variation của hai response phải tương đương.
+> Khi kiểm tra, header điều kiện trả đúng fragment `user-list`, còn request thường trả full view; authorization và cache variation của hai response phải tương đương.
 
 #### `fragments()`
 
@@ -489,7 +482,7 @@ $response = view('dashboard', $data)->fragments(['user-list', 'notifications']);
 **Khi dùng.** Dùng khi client cần cập nhật nhiều vùng trong một request. Đặt tên fragment ổn định và test response khi fragment thiếu hoặc request không hỗ trợ.
 
 > [!NOTE]
-> Oracle là response chỉ chứa các fragment được yêu cầu theo tên ổn định; fragment thiếu phải có behavior được định nghĩa thay vì silently trả dữ liệu tenant khác.
+> Khi kiểm tra, response chỉ chứa các fragment được yêu cầu theo tên ổn định; fragment thiếu phải có behavior được định nghĩa thay vì silently trả dữ liệu tenant khác.
 
 #### `fragment(...)`
 
@@ -504,7 +497,7 @@ return view('dashboard', ['users' => $users])
 **Khi dùng.** Dùng cho endpoint/branch đã biết chắc client chỉ cần một fragment. Giữ fragment name ổn định và áp cùng tenant/user variation như full page.
 
 > [!WARNING]
-> Oracle là fragment không thể trả nhầm full page khi caller gửi header khác; authorization vẫn chạy trước render và reverse proxy không được cache chung các fragment user-specific.
+> Khi kiểm tra, fragment không thể trả nhầm full page khi caller gửi header khác; authorization vẫn chạy trước render và reverse proxy không được cache chung các fragment user-specific.
 
 - `@can`, `@cannot`, `@auth`, `@guest` điều khiển hiển thị; đây là presentation, không thay authorization ở controller/route/action.
 - `@error`, `@checked`, `@selected`, `@disabled` giảm boilerplate HTML form; vẫn validate ở request boundary.
@@ -531,13 +524,7 @@ Trong Blade, tránh hidden side effects như mutate model, dispatch job hoặc g
 {{-- Output: fragment user-list có thể được trả riêng khi response yêu cầu. --}}
 ```
 
-```php
-return view('dashboard', ['users' => $users])
-    ->fragmentIf($request->hasHeader('HX-Request'), 'user-list');
-// Output: HX request nhận fragment; request thường nhận full view.
-```
-
-Nếu response user-specific, giữ authorization/cache headers tương tự full page; không để reverse proxy cache fragment theo URL chung mà bỏ qua cookie/tenant variation.
+Nếu response user-specific, giữ authorization/cache headers tương tự full page; không để reverse proxy cache fragment theo URL chung mà bỏ qua cookie/tenant variation. Sample và output của `fragmentIf()` nằm ở card tương ứng để tránh tách cùng một API thành hai mô tả khác nhau.
 
 ## Cache và kiểm thử view
 
@@ -555,7 +542,7 @@ $this->view('orders.index', ['orders' => $orders])
 **Khi dùng.** Dùng để kiểm tra view model contract; kết hợp `assertSee()`/`assertSeeInOrder()` cho output và test component khi cần kiểm tra markup.
 
 > [!NOTE]
-> Oracle là test fail khi key view thiếu hoặc predicate trả false; assertion này không kiểm tra HTML escaping, HTTP cache header hay layout browser.
+> Khi kiểm tra, test fail khi key view thiếu hoặc predicate trả false; assertion này không kiểm tra HTML escaping, HTTP cache header hay layout browser.
 
 - `php artisan view:cache` compile view cho deploy; chạy sau khi artifact/config/dependencies đúng. `view:clear` xóa compiled view cache khi cần khôi phục.
 - View cache chỉ là compiled templates, không phải response/data cache; không làm query/composer tự nhanh hơn.
@@ -580,7 +567,7 @@ $this->view('orders.index', ['orders' => $orders])
 **Khi dùng.** Dùng khi Blade cần truyền data có cấu trúc vào inline script. Chỉ truyền field cần thiết, tránh serialize model graph/secret và ưu tiên external JSON endpoint cho payload lớn.
 
 > [!NOTE]
-> Oracle là giá trị chứa quote, newline và `</script>` vẫn không phá script context; chỉ serialize field allowlist, không truyền cả model graph hoặc secret.
+> Khi kiểm tra, giá trị chứa quote, newline và `</script>` vẫn không phá script context; chỉ serialize field allowlist, không truyền cả model graph hoặc secret.
 
 - Page layout tổng thể: `@extends`/sections; reusable UI block có input contract: component/slots.
 - Data áp dụng cho mọi view: `View::share` với giá trị nhẹ; data theo một nhóm view: composer, có query budget.

@@ -84,19 +84,130 @@ $posts = Post::query()
 
 Khi cần điều kiện absence, `whereDoesntHave` biểu đạt anti-existence. Với morph relation, `whereHasMorph`/`whereDoesntHaveMorph` nhận một hoặc nhiều loại cụ thể; wildcard `*` có thể cần truy vấn bổ sung để khám phá các loại.
 
-#### `whereBelongsTo`, `whereAttachedTo` và relation inference
+#### `whereHas()`
+
+```php
+$posts = Post::query()
+    ->whereHas('comments', fn ($query) => $query->where('approved', true))
+    ->get();
+// Output: chỉ Post có ít nhất một comment approved; comments chưa được eager load.
+```
+
+**Bản chất.** `whereHas()` thêm existence predicate trên relation để lọc model cha. Nó không đưa child rows vào object graph và không ngăn consumer lazy load relation sau đó.
+
+**Khi dùng.** Dùng khi chỉ cần lọc parent theo điều kiện child; ghép `with()` hoặc chọn `withWhereHas()` nếu response cũng cần đúng tập child đã lọc.
+
+> [!NOTE]
+> Test phải phân biệt “parent được chọn” với “relation đã loaded”. `whereHas()` thành công không chứng minh `$post->comments` sẽ không tạo query mới.
+
+#### `with()`
+
+```php
+$posts = Post::query()
+    ->with('comments')
+    ->get();
+// Output: comments được eager load theo batch; parent không bị lọc vì thiếu comment.
+```
+
+**Bản chất.** `with()` khai báo relation graph ở Builder và hydrate child sau query parent. Nó giảm N+1 nhưng không thêm existence filter cho parent.
+
+**Khi dùng.** Dùng khi biết trước graph response cần; dùng `withWhereHas()` nếu điều kiện child phải đồng thời quyết định parent và dữ liệu child trả về.
+
+> [!WARNING]
+> Eager loading relation không phải authorization. Thêm tenant/policy predicate và giới hạn columns; graph quá rộng có thể làm tăng row và memory ngoài dự kiến.
+
+#### `withWhereHas()`
+
+```php
+$posts = Post::query()
+    ->withWhereHas('comments', fn ($query) => $query->where('approved', true))
+    ->get();
+// Output: chỉ Post có comment approved và relation comments cũng chỉ chứa comment approved.
+```
+
+**Bản chất.** `withWhereHas()` dùng cùng closure cho existence filter và eager-load constraint, giảm nguy cơ parent được lọc theo một predicate nhưng response trả child theo predicate khác.
+
+**Khi dùng.** Dùng cho endpoint cần cả điều kiện chọn parent và tập child nhất quán; dùng `whereHas()` riêng nếu không cần load child.
+
+> [!IMPORTANT]
+> Nếu count/exists dùng closure khác, payload vẫn có thể lệch với relation. Giữ predicate dùng chung hoặc assertion riêng cho relation, count và exists.
+
+#### `loadMissing()`
+
+```php
+$post = Post::query()->firstOrFail();
+$post->loadMissing('comments');
+// Output: comments chỉ được query nếu relation chưa loaded; model hiện tại được mutate.
+```
+
+**Bản chất.** `loadMissing()` eager load bổ sung trên model/collection đã tồn tại nhưng bỏ qua relation đã loaded. Nó là runtime query boundary, không phải preload guarantee của query ban đầu.
+
+**Khi dùng.** Dùng ở serializer/service dùng chung khi không kiểm soát nguồn model; dùng `with()` ở query boundary nếu cần query count và graph deterministic.
+
+> [!NOTE]
+> Gọi `loadMissing()` trong vòng lặp từng model vẫn có thể tạo N+1. Test trên cả một model và một collection để kiểm tra số query thực tế.
+
+#### `whereDoesntHave()`
+
+```php
+$posts = Post::query()
+    ->whereDoesntHave('comments', fn ($query) => $query->where('approved', true))
+    ->get();
+// Output: chỉ Post không có comment approved; đây là anti-existence query, không phải relation đã loaded.
+```
+
+**Bản chất.** `whereDoesntHave()` phủ định existence predicate của relation để lọc parent. `NULL`/soft delete/scope trên relation vẫn ảnh hưởng tập child được xét.
+
+**Khi dùng.** Dùng cho trạng thái “chưa có child thỏa điều kiện”; dùng unique constraint hoặc lock nếu kết quả được dùng để quyết định tạo child cạnh tranh.
+
+> [!WARNING]
+> Hai request cùng thấy “doesntHave” có thể cùng insert child. Anti-existence check không thay thế unique index hoặc transaction/lock phù hợp.
+
+#### `whereHasMorph()` và `whereDoesntHaveMorph()`
+
+```php
+$activities = Activity::query()
+    ->whereHasMorph('subject', [Post::class, Video::class], fn ($query) =>
+        $query->where('published', true)
+    )
+    ->get();
+// Output: chỉ subject thuộc các morph type allowlist và match predicate.
+```
+
+**Bản chất.** Các method morph giới hạn existence query theo một hoặc nhiều concrete morph type. Wildcard `*` có thể cần discovery query thêm type; mỗi type có thể có column/scope khác nhau.
+
+**Khi dùng.** Dùng khi type đến từ allowlist domain; dùng type cụ thể nếu authorization hoặc query plan khác nhau theo từng morph model.
+
+> [!IMPORTANT]
+> Không nhận morph type tùy ý từ request. Test type không hỗ trợ, wildcard và tenant predicate ở từng concrete table; morph filter không tự authorize subject.
+
+#### `whereBelongsTo`
 
 ```php
 $posts = Post::query()->whereBelongsTo($author, 'author')->get();
-$users = User::query()->whereAttachedTo($role, 'roles')->get();
-// Output: chỉ trả model có relation tương ứng; relation chưa được eager load.
+// Output: chỉ trả Post có foreign key trỏ tới $author; relation chưa được eager load.
 ```
 
-Các helper làm query theo relation rõ ràng hơn `whereIn(foreign_key, ...)`, nhất là khi relation dùng key/naming convention khác. Truyền tên relation tường minh nếu model có nhiều relation cùng loại hoặc tên không suy ra đúng; query vẫn không authorize resource.
+**Bản chất.** `whereBelongsTo()` suy ra foreign key từ một quan hệ `belongsTo` và thêm predicate vào Builder. Nó không load relation và không kiểm tra policy.
 
-**Bản chất.** `whereBelongsTo()` suy ra foreign key từ `belongsTo`; `whereAttachedTo()` lọc qua pivot của quan hệ many-to-many. Cả hai chỉ thêm predicate vào Builder, không tải relation và không kiểm tra policy.
+**Khi dùng.** Dùng thay cho hard-code foreign key khi muốn query giữ ngữ nghĩa domain relation; truyền tên relation tường minh nếu model có nhiều relation cùng kiểu.
 
-**Khi dùng.** Dùng khi muốn giữ query theo domain relation thay vì hard-code foreign key/pivot; áp tenant và authorization ở cùng query boundary.
+> [!NOTE]
+> Với custom key hoặc nhiều relation cùng loại, assertion phải kiểm tra SQL/predicate dùng đúng relation; helper này chỉ lọc dữ liệu, không authorize resource.
+
+#### `whereAttachedTo`
+
+```php
+$users = User::query()->whereAttachedTo($role, 'roles')->get();
+// Output: chỉ trả User có liên kết role qua pivot; pivot không được hydrate thành relation.
+```
+
+**Bản chất.** `whereAttachedTo()` lọc model qua pivot của quan hệ many-to-many. Nó biểu đạt existence trong pivot thay vì nhận trực tiếp một foreign key trên bảng chính.
+
+**Khi dùng.** Dùng khi cần tìm model đang gắn với một model liên quan; dùng `whereBelongsTo()` cho quan hệ `belongsTo`, không dùng helper này để thay cho `sync` hay kiểm tra quyền.
+
+> [!WARNING]
+> Pivot có thể chứa tenant, trạng thái hoặc thời hạn; nếu các cột đó là một phần invariant, thêm predicate pivot tương ứng thay vì coi “attached” là đủ điều kiện.
 
 > [!NOTE]
 > Với custom key hoặc nhiều relation cùng loại, truyền tên relation tường minh và test predicate để tránh suy luận nhầm.
@@ -120,7 +231,7 @@ $posts = Post::with('comments')->get();
 > [!WARNING]
 > `chaperone()` không chữa mọi N+1 ngoài inverse relation tương ứng; đo query count với serializer thật.
 
-#### `withRelationshipAutoloading()` và `Model::automaticallyEagerLoadRelationships()`
+#### `withRelationshipAutoloading()`
 
 ```php
 $users = User::where('active', true)
@@ -133,12 +244,27 @@ foreach ($users as $user) {
 // Output: relation posts được autoload theo collection khi consumer truy cập.
 ```
 
-**Bản chất.** `withRelationshipAutoloading()` opt-in autoload theo collection; `automaticallyEagerLoadRelationships()` bật behavior rộng hơn trong model lifecycle. Query shape phụ thuộc relation mà consumer chạm tới.
+**Bản chất.** `withRelationshipAutoloading()` opt-in autoload theo collection hiện tại; query bổ sung được phát sinh khi consumer chạm tới relation chưa tải.
 
-**Khi dùng.** Dùng cho collection dùng chung giữa nhiều consumer khi khó khai báo trước relation; endpoint ổn định thường nên ưu tiên `with()` để query graph tường minh.
+**Khi dùng.** Dùng cho collection dùng chung giữa nhiều consumer khi khó khai báo graph trước; endpoint ổn định nên ưu tiên `with()` để query plan tường minh.
 
 > [!NOTE]
-> Automatic eager loading có thể làm tăng row và memory ngoài call site; bật strictness và đo query count với serializer thực tế.
+> Automatic loading có thể làm tăng query, row và memory ngoài call site; đo query count với serializer thực tế thay vì chỉ kiểm tra số query trong controller.
+
+#### `Model::automaticallyEagerLoadRelationships()`
+
+```php
+User::automaticallyEagerLoadRelationships();
+$users = User::query()->where('active', true)->get();
+// Output: collection/model behavior tự động eager load relation khi được truy cập theo cấu hình toàn cục của model.
+```
+
+**Bản chất.** `Model::automaticallyEagerLoadRelationships()` bật automatic eager loading ở phạm vi model lifecycle rộng hơn việc opt-in trên một collection. Call site sau đó không còn thể hiện đầy đủ query graph.
+
+**Khi dùng.** Chỉ bật sau khi đo workload và chấp nhận query shape động; với API contract ổn định, khai báo `with()` tại query boundary thường dễ kiểm soát hơn.
+
+> [!WARNING]
+> Đây là behavior có phạm vi rộng: một serializer mới có thể làm thay đổi số query mà không đổi query ban đầu. Ghi nhận query budget theo endpoint trước khi bật global behavior.
 
 ## Eager loading có điều kiện và morph
 
@@ -155,7 +281,7 @@ $books = Book::query()->without('author')->get();
 **Khi dùng.** Dùng để bỏ một eager load mặc định gây tốn query ở một use case; không dùng để né policy hay lazy-loading guard.
 
 > [!NOTE]
-> `without()` chỉ thay query eager-load plan; nó không tắt lazy loading hoặc bỏ authorization.
+> Sau `without('posts')`, relation `posts` không nằm trong eager-load plan nhưng truy cập `$model->posts` vẫn có thể lazy load nếu policy cho phép. Đây không phải cơ chế tắt lazy loading hoặc bỏ authorization.
 
 
 #### `withOnly()`
@@ -291,6 +417,68 @@ DB::transaction(function () use ($orderId): void {
 - `getPrevious`: giá trị trước lần save gần nhất; tiện tạo diff/audit payload ngay trong lifecycle, nhưng không thay audit table lâu dài.
 - `discardChanges()`: bỏ các thay đổi chưa lưu và phục hồi attributes theo original snapshot. Không dùng để khôi phục sau khi DB commit hay như rollback database.
 
+#### `isDirty($attributes = null)`
+
+```php
+$order->status = 'paid';
+$changed = $order->isDirty('status');
+// Output: true trước save khi status khác original snapshot; không phải bằng chứng DB đã ghi.
+```
+
+**Bản chất.** `isDirty()` so sánh state hiện tại trong memory với original snapshot của model. Nó không query database và không phải optimistic lock.
+
+**Khi dùng.** Dùng để quyết định có cần save hoặc tạo audit payload trước persistence; dùng version/conditional update/lock nếu cần chống lost update giữa request cạnh tranh.
+
+> [!WARNING]
+> `true` chỉ nói object PHP đang khác snapshot đã hydrate. Một process khác có thể đã ghi DB; không dùng `isDirty()` làm concurrency guarantee.
+
+#### `wasChanged($attributes = null)`
+
+```php
+$order->status = 'paid';
+$order->save();
+$changed = $order->wasChanged('status');
+// Output: true nếu lần save gần nhất thực sự thay status; không phải audit history của mọi lần save.
+```
+
+**Bản chất.** `wasChanged()` đọc change set của lần save gần nhất sau khi Eloquent đồng bộ model state. Nó phản ánh lifecycle hiện tại, không lưu lịch sử lâu dài và không chứng minh transaction đã commit ở connection khác.
+
+**Khi dùng.** Dùng trong observer/after-save để quyết định side effect theo field thật sự đổi; dùng audit/event log nếu cần truy vấn lịch sử.
+
+> [!NOTE]
+> Gọi sau một lần save khác có thể thay đổi kết quả. Assertion phải đặt ngay sau persistence event cần quan sát, không dùng giá trị này ở request khác.
+
+#### `getPrevious($key = null)`
+
+```php
+$order->status = 'paid';
+$order->save();
+$previous = $order->getPrevious('status');
+// Output: giá trị status ngay trước lần save gần nhất; không phải lịch sử thay đổi lâu dài.
+```
+
+**Bản chất.** `getPrevious()` đọc snapshot attribute trước lần save gần nhất sau khi Eloquent cập nhật dirty/original state. Nó phục vụ so sánh lifecycle ngắn hạn trong memory.
+
+**Khi dùng.** Dùng trong observer để tạo diff hoặc quyết định transition; dùng audit table/event log nếu cần truy vấn lịch sử sau request.
+
+> [!NOTE]
+> Gọi sau một lần save khác có thể cho snapshot khác. Test observer ngay tại lifecycle cần dùng và không serialize `getPrevious()` như một audit record bền vững.
+
+#### `discardChanges()`
+
+```php
+$order->status = 'cancelled';
+$order->discardChanges();
+// Output: status trở về original snapshot chưa lưu; database không bị ghi và không rollback commit cũ.
+```
+
+**Bản chất.** `discardChanges()` phục hồi các attribute chưa lưu theo original snapshot của model hiện tại. Nó chỉ thao tác object PHP, không mở transaction và không đọc lại database.
+
+**Khi dùng.** Dùng để hủy form edit hoặc bỏ mutation trước khi save; dùng `refresh()`/`fresh()` nếu cần lấy lại state database sau khi có thay đổi từ process khác.
+
+> [!WARNING]
+> Sau khi transaction đã commit, `discardChanges()` không thể undo dữ liệu. Đừng dùng nó thay optimistic locking, transaction rollback hoặc compensation workflow.
+
 Dirty tracking không phải optimistic locking. Hai request cùng sửa một hàng vẫn có thể ghi đè nhau nếu không có version column/conditional update/lock.
 
 ## `replicate()` và clone bản ghi
@@ -394,7 +582,7 @@ $comment->touchQuietly();
 
 **Bản chất.** `touchQuietly()` chỉ quiet việc cập nhật timestamp; nó không quiet các thao tác khác và không làm write atomic.
 
-**Khi dùng.** Dùng cho heartbeat/freshness metadata khi đã có replacement invalidation. Oracle: `touchQuietly()` đổi timestamp nhưng không phát observer; cache/search phụ thuộc `updated_at` phải được cập nhật bằng path riêng.
+**Khi dùng.** Dùng cho heartbeat/freshness metadata khi đã có replacement invalidation. `touchQuietly()` đổi timestamp nhưng không phát observer; cache/search phụ thuộc `updated_at` phải được cập nhật bằng path riêng.
 
 > [!NOTE]
 > `touchQuietly()` chỉ đổi timestamp; dùng nó để che domain mutation sẽ bỏ qua observer audit/cache/index mà hệ thống có thể đang phụ thuộc.

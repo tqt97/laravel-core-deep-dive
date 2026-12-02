@@ -59,7 +59,7 @@ $pending = GenerateInvoicePdf::dispatch($invoiceId)->onQueue('invoices');
 **Khi dùng.** Dùng để tách workload theo SLO, ví dụ `critical`, `invoices` và `low`. Worker/deploy phải khai báo queue tương ứng và job vẫn cần idempotency.
 
 > [!NOTE]
-> Oracle là payload/inspection ghi đúng queue name và worker command đọc đúng queue đó. Dispatch thành công nhưng không có worker đúng queue vẫn tạo backlog, không phải delivery failure ngay tại caller.
+> Khi kiểm tra, payload/inspection ghi đúng queue name và worker command đọc đúng queue đó. Dispatch thành công nhưng không có worker đúng queue vẫn tạo backlog, không phải delivery failure ngay tại caller.
 
 #### `->onConnection($connection)`
 
@@ -73,7 +73,7 @@ GenerateInvoicePdf::dispatch($invoiceId)->onConnection('redis-eu');
 **Khi dùng.** Chọn connection tường minh khi job cần chạy trên region/workload/priority khác mặc định. Connection name phải đến từ server-side routing policy; không nhận trực tiếp từ request vì nó có thể đổi broker, credential hoặc isolation boundary.
 
 > [!NOTE]
-> Oracle là job xuất hiện trên connection đã chọn và worker cùng connection nhận được nó; `retry_after` phải lớn hơn thời gian xử lý tối đa. Sai connection thường biểu hiện như job “đã dispatch” nhưng không bao giờ được worker hiện tại nhận.
+> Khi kiểm tra, job xuất hiện trên connection đã chọn và worker cùng connection nhận được nó; `retry_after` phải lớn hơn thời gian xử lý tối đa. Sai connection thường biểu hiện như job “đã dispatch” nhưng không bao giờ được worker hiện tại nhận.
 
 #### `->delay($when)`
 
@@ -104,7 +104,7 @@ DB::transaction(function () use ($invoiceId): void {
 **Khi dùng.** Dùng cho job đọc row vừa ghi hoặc projection. Nếu mất event sau commit không chấp nhận được, ghi outbox row trong cùng transaction rồi publish/retry riêng.
 
 > [!IMPORTANT]
-> Oracle là rollback không tạo job, commit mới làm job khả dụng; process/broker failure giữa hai bước vẫn có thể làm mất intent. `afterCommit()` giải quyết visibility, không giải quyết durability.
+> Khi kiểm tra, rollback không tạo job, commit mới làm job khả dụng; process/broker failure giữa hai bước vẫn có thể làm mất intent. `afterCommit()` giải quyết visibility, không giải quyết durability.
 
 #### `->beforeCommit()`
 
@@ -289,7 +289,7 @@ public function handle(): void
 **Khi dùng.** Đặt orchestration nhỏ trong job và đẩy domain mutation vào service/transaction. Resolve lại model/state trong worker thay vì tin snapshot lúc dispatch.
 
 > [!NOTE]
-> Oracle là success chỉ ACK sau side effect, exception trước/sau side effect và timeout đều có thể dẫn tới redelivery. Nếu `handle()` gọi provider, dùng idempotency key hoặc reconciliation để retry không tạo duplicate.
+> Khi kiểm tra, success chỉ ACK sau side effect, exception trước/sau side effect và timeout đều có thể dẫn tới redelivery. Nếu `handle()` gọi provider, dùng idempotency key hoặc reconciliation để retry không tạo duplicate.
 
 #### `backoff()`
 
@@ -306,7 +306,7 @@ public function backoff(): array
 **Khi dùng.** Dùng delay tăng dần cho dependency tạm lỗi. Chọn tổng retry window nhỏ hơn business deadline và thêm jitter nếu nhiều worker có thể retry đồng thời.
 
 > [!NOTE]
-> Oracle là lần retry tiếp theo tuân theo backoff đã khai báo và vẫn nằm trong visibility/deadline budget. Backoff dài hơn job deadline chỉ làm backlog kéo dài, không tăng khả năng thành công.
+> Khi kiểm tra, lần retry tiếp theo tuân theo backoff đã khai báo và vẫn nằm trong visibility/deadline budget. Backoff dài hơn job deadline chỉ làm backlog kéo dài, không tăng khả năng thành công.
 
 #### `retryUntil()`
 
@@ -345,7 +345,7 @@ final class RebuildCustomerProjection implements ShouldQueue, ShouldBeUnique
 **Khi dùng.** Dùng khi các dispatch trùng trong burst chỉ cần một job đại diện, như rebuild projection/cache. Identity phải bao gồm tenant/resource scope; nếu mọi job đều là fact bắt buộc, không dùng unique để “giảm tải”.
 
 > [!WARNING]
-> Oracle là hai producer dispatch cùng identity chỉ tạo một job trong thời gian unique lock còn hiệu lực; lock phải được nhìn thấy trên cùng shared cache store và được release/expire sau failure. Cache outage không được biến thành giả định exactly-once; domain vẫn cần idempotency/conditional write.
+> Khi kiểm tra, hai producer dispatch cùng identity chỉ tạo một job trong thời gian unique lock còn hiệu lực; lock phải được nhìn thấy trên cùng shared cache store và được release/expire sau failure. Cache outage không được biến thành giả định exactly-once; domain vẫn cần idempotency/conditional write.
 
 #### `ShouldBeUniqueUntilProcessing`
 
@@ -365,7 +365,7 @@ final class RefreshSearchDocument implements ShouldQueue, ShouldBeUniqueUntilPro
 **Khi dùng.** Dùng cho refresh/latest-state jobs nơi job mới có thể chạy sau khi job cũ bắt đầu. Nếu resource không được mutate đồng thời, dùng `WithoutOverlapping` hoặc DB concurrency control thay vì unique-until-processing.
 
 > [!NOTE]
-> Oracle là dispatch thứ hai trong lúc job cũ còn chạy bị chặn, nhưng sau khi lock release dispatch mới được phép vào; worker crash/expiry phải được quan sát riêng. Nếu mỗi dispatch chứa dữ liệu khác nhau cần xử lý, cơ chế này có thể bỏ mất work có giá trị.
+> Khi kiểm tra, dispatch thứ hai trong lúc job cũ còn chạy bị chặn, nhưng sau khi lock release dispatch mới được phép vào; worker crash/expiry phải được quan sát riêng. Nếu mỗi dispatch chứa dữ liệu khác nhau cần xử lý, cơ chế này có thể bỏ mất work có giá trị.
 
 #### `WithoutOverlapping($key)`
 
@@ -382,7 +382,7 @@ public function middleware(): array
 **Khi dùng.** Dùng cho cùng resource không được mutate đồng thời. Store phải shared giữa worker và job vẫn cần idempotency/fencing ở domain.
 
 > [!NOTE]
-> Oracle là hai worker cùng key không chạy critical section đồng thời, còn hai key khác nhau vẫn chạy song song; lock timeout/crash phải có recovery path. `expireAfter()` quá ngắn có thể cho phép overlap; quá dài tạo backlog.
+> Khi kiểm tra, hai worker cùng key không chạy critical section đồng thời, còn hai key khác nhau vẫn chạy song song; lock timeout/crash phải có recovery path. `expireAfter()` quá ngắn có thể cho phép overlap; quá dài tạo backlog.
 
 #### `RateLimited($limiter)`
 
@@ -420,7 +420,7 @@ public function middleware(): array
 **Khi dùng.** Dùng để giảm retry storm khi provider đang lỗi liên tục. Chọn key theo dependency/tenant phù hợp, kết hợp timeout, fallback và alert; exception cần phân loại để lỗi validation không làm khóa toàn provider.
 
 > [!WARNING]
-> Oracle là exception burst cùng key bị throttle, key khác tenant không bị ảnh hưởng và throttle reset đúng thời điểm. Nếu `by()` quá rộng, một tenant lỗi có thể làm chậm mọi tenant; nếu quá hẹp, provider vẫn bị retry storm.
+> Khi kiểm tra, exception burst cùng key bị throttle, key khác tenant không bị ảnh hưởng và throttle reset đúng thời điểm. Nếu `by()` quá rộng, một tenant lỗi có thể làm chậm mọi tenant; nếu quá hẹp, provider vẫn bị retry storm.
 
 #### `#[DebounceFor(...)]`
 
@@ -627,7 +627,7 @@ $summary = Cache::flexible('dashboard:'.$tenantId, [30, 180], function () use ($
 **Khi dùng.** Dùng cho dashboard/search facets chịu được stale. Không dùng cho permission, balance, stock hoặc state cần exact freshness.
 
 > [!NOTE]
-> Oracle là fresh trả ngay value mới, stale trả value cũ và lên lịch refresh, expired chạy callback đồng bộ; callback exception không được biến thành value hợp lệ. Callback chỉ nên tạo value thuần, không gửi mail/charge hoặc mutate domain state.
+> Khi kiểm tra, fresh trả ngay value mới, stale trả value cũ và lên lịch refresh, expired chạy callback đồng bộ; callback exception không được biến thành value hợp lệ. Callback chỉ nên tạo value thuần, không gửi mail/charge hoặc mutate domain state.
 
 #### `Cache::memo($store)`
 
@@ -644,7 +644,7 @@ $second = $cache->get('tenant:'.$tenantId.':plan');
 **Khi dùng.** Dùng khi một use case đọc cùng key nhiều lần qua nhiều service và muốn giữ một nguồn cache nhất quán trong execution scope. Chọn store backing rõ ràng; không dùng memo như nơi lưu state cần tồn tại qua request.
 
 > [!NOTE]
-> Oracle là hai lần đọc cùng key trong một execution scope chỉ chạm backing store một lần, nhưng request/job scope mới phải đọc lại; `forget()` phải làm mất memoized value. Nếu state có thể thay đổi giữa hai lần đọc, memoization có thể trả snapshot cũ có chủ đích.
+> Khi kiểm tra, hai lần đọc cùng key trong một execution scope chỉ chạm backing store một lần, nhưng request/job scope mới phải đọc lại; `forget()` phải làm mất memoized value. Nếu state có thể thay đổi giữa hai lần đọc, memoization có thể trả snapshot cũ có chủ đích.
 
 #### `Cache::tags([...])`
 
@@ -661,7 +661,7 @@ Cache::tags(['tenant:'.$tenantId, 'catalog'])->flush();
 **Khi dùng.** Dùng khi nhiều key cùng phụ thuộc một aggregate/version và production driver hỗ trợ tags. Nếu cần portability, dùng versioned key hoặc explicit key registry thay vì khóa kiến trúc vào tags.
 
 > [!WARNING]
-> Oracle là flush tenant A không làm mất key của tenant B dù cùng store; tag prefix phải ổn định và driver production phải hỗ trợ tag contract. Không dùng tag quá rộng hoặc store dùng chung với ứng dụng khác nếu không kiểm soát metadata.
+> Khi kiểm tra, flush tenant A không làm mất key của tenant B dù cùng store; tag prefix phải ổn định và driver production phải hỗ trợ tag contract. Không dùng tag quá rộng hoặc store dùng chung với ứng dụng khác nếu không kiểm soát metadata.
 
 | API | Semantics | Lưu ý |
 | --- | --- | --- |
@@ -791,7 +791,7 @@ public function handle(): void
 **Khi dùng.** Dùng cho workflow claim ở request rồi xử lý ở queue worker, khi resource identity và owner token được truyền cùng nhau. Đặt failure cleanup và TTL đủ dài cho khoảng chờ giữa hai process.
 
 > [!WARNING]
-> Oracle là chỉ token owner hợp lệ mới restore được lock, còn key giống nhau nhưng token khác phải bị từ chối; job đến trễ sau lease expiry không được xem là owner hiện tại. Với operation quan trọng, DB version/conditional update vẫn phải là hàng rào correctness.
+> Khi kiểm tra, chỉ token owner hợp lệ mới restore được lock, còn key giống nhau nhưng token khác phải bị từ chối; job đến trễ sau lease expiry không được xem là owner hiện tại. Với operation quan trọng, DB version/conditional update vẫn phải là hàng rào correctness.
 
 #### `Redis::funnel($name)->limit($n)->then(...)`
 
@@ -811,7 +811,7 @@ Redis::funnel('provider-api:'.$providerId)
 **Khi dùng.** Dùng để bảo vệ dependency có giới hạn đồng thời, như số request provider hoặc số tác vụ nặng theo tenant. Chọn key ổn định, shared store và failure path rõ ràng; nếu cần quota theo thời gian, cấu hình rate limiter phù hợp thay vì chỉ giới hạn slot.
 
 > [!NOTE]
-> Oracle là tại một thời điểm chỉ có tối đa hai callback giữ slot trong điều kiện lease còn hiệu lực; store outage/timeout phải có outcome rõ thay vì treo vô hạn. `limit(2)` không đảm bảo provider chỉ nhận hai request nếu lease hết hạn; downstream vẫn cần timeout và idempotency.
+> Khi kiểm tra, tại một thời điểm chỉ có tối đa hai callback giữ slot trong điều kiện lease còn hiệu lực; store outage/timeout phải có outcome rõ thay vì treo vô hạn. `limit(2)` không đảm bảo provider chỉ nhận hai request nếu lease hết hạn; downstream vẫn cần timeout và idempotency.
 
 | API | Ý nghĩa |
 | --- | --- |
@@ -871,7 +871,7 @@ Schedule::command('queue:monitor redis:critical,redis:mail --max=100')
 **Khi dùng.** Dùng làm alert/metric để kích hoạt runbook scale hoặc điều tra worker. Kết hợp queue depth với oldest-job age, throughput và downstream saturation để tránh alert giả khi queue có burst ngắn.
 
 > [!NOTE]
-> Oracle là scheduler tạo cảnh báo khi pending size vượt threshold trên đúng connection/queue; scheduler dừng hoặc sai queue phải tạo tín hiệu vận hành riêng. `QueueBusy` chỉ nên ghi metric/metadata không chứa payload hoặc PII, không phải bằng chứng job thất bại.
+> Khi kiểm tra, scheduler tạo cảnh báo khi pending size vượt threshold trên đúng connection/queue; scheduler dừng hoặc sai queue phải tạo tín hiệu vận hành riêng. `QueueBusy` chỉ nên ghi metric/metadata không chứa payload hoặc PII, không phải bằng chứng job thất bại.
 
 #### `queue:restart`
 
@@ -913,7 +913,7 @@ php artisan queue:prune-batches --hours=48 --unfinished=72 --cancelled=72
 **Khi dùng.** Đặt retention theo thời gian cần điều tra/replay và dung lượng bảng batch. Chạy định kỳ ngoài giờ peak, theo dõi số record bị dọn và giữ delivery/reconciliation record riêng nếu batch có side effect quan trọng.
 
 > [!NOTE]
-> Oracle là chỉ metadata quá retention bị xóa; batch unfinished/cancelled không bị prune ngoài policy đã chọn. Sau prune, không dùng việc thiếu metadata để kết luận job chưa từng chạy; cần log/metric hoặc workflow state bền vững.
+> Khi kiểm tra, chỉ metadata quá retention bị xóa; batch unfinished/cancelled không bị prune ngoài policy đã chọn. Sau prune, không dùng việc thiếu metadata để kết luận job chưa từng chạy; cần log/metric hoặc workflow state bền vững.
 
 #### `queue:prune-failed`
 
@@ -1066,7 +1066,7 @@ GenerateInvoicePdf::dispatch($invoiceId);
 **Khi dùng.** Dùng để tập trung routing policy thay vì lặp `onQueue()` ở mọi caller. Đây là config boundary, không nhận routing name tùy ý từ request.
 
 > [!NOTE]
-> Oracle là dispatch không override dùng route mặc định của class, còn `onConnection()`/`onQueue()` thắng route mặc định cho lần dispatch đó. Kiểm tra worker thực tế đang lắng nghe đúng connection/queue; routing đúng không chứng minh job đã xử lý.
+> Khi kiểm tra, dispatch không override dùng route mặc định của class, còn `onConnection()`/`onQueue()` thắng route mặc định cho lần dispatch đó. Kiểm tra worker thực tế đang lắng nghe đúng connection/queue; routing đúng không chứng minh job đã xử lý.
 
 #### `debounceId()`
 

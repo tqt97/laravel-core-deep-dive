@@ -72,7 +72,7 @@ $middleware->statefulApi();
 **Khi dùng.** Dùng cho SPA cùng hệ thống khi domain được cấu hình tin cậy; kiểm tra CSRF, cookie domain, SameSite và trusted stateful domains cùng nhau.
 
 > [!IMPORTANT]
-> Nếu domain SPA không nằm trong stateful allowlist, request có thể rơi sang bearer-token flow và tạo lỗi xác thực khó chẩn đoán.
+> Gửi cùng request từ domain/port có trong và ngoài `stateful` allowlist để phân biệt hai flow: domain đúng phải giữ session cookie và CSRF contract, domain sai không được âm thầm được coi là first-party. Kiểm tra `Origin`, `Cookie`, `X-XSRF-TOKEN` và response 401/419; không sửa bằng cách mở wildcard hoặc chuyển sang bearer token tự chế.
 
 #### `Webhook::constructEvent`
 

@@ -26,6 +26,7 @@
 | --- | --- | --- |
 | `argument()` / `option()` | Đọc input đã khai báo của command | Khác nhau ở positional argument và named option |
 | `hasArgument()` / `hasOption()` | Kiểm tra input có tồn tại trong definition | Không đồng nghĩa value khác null |
+| `Artisan::call()` / `Artisan::queue()` | Gọi command đồng bộ hoặc đưa command vào queue | Khác process boundary, retry và failure lifecycle |
 | `Bus::fake()` / `Queue::fake()` | Chặn dispatch trong test | Không chạy worker hoặc side effect downstream |
 | `Event::fake()` / `Notification::fake()` | Chặn event/notification trong test | Fake đúng thời điểm; tránh làm test khác rò global state |
 | `Mail::fake()` / `Http::fake()` | Chặn outbound delivery/network | Cần assert payload và prevent stray requests |
@@ -52,6 +53,37 @@ Nếu cùng chức năng cần gọi từ HTTP, job và CLI, chuyển thao tác 
 
 Command nên parse input, gọi application service và định dạng exit code/output; business rules nên nằm ngoài Command để được gọi từ HTTP/queue/test mà không giả lập terminal.
 
+#### `Artisan::call(...)`
+
+```php
+$exitCode = Artisan::call('reports:rebuild', ['--since' => '2026-01-01']);
+$output = Artisan::output();
+
+// Output: command chạy đồng bộ trong process hiện tại; `$exitCode` và stdout có thể được đọc ngay.
+```
+
+**Bản chất.** `Artisan::call()` đưa một command vào application process hiện tại và trả exit code sau khi command kết thúc. Nó giữ cùng memory/config/state của caller, không tạo process isolation hay queue durability.
+
+**Khi dùng.** Dùng cho orchestration nội bộ, test hoặc command wrapper đã kiểm soát input. Với business work dài, cần retry hoặc cần tách memory, gọi application service rồi dispatch job/process thay vì gọi command lồng nhau.
+
+> [!NOTE]
+> Khi kiểm tra, exit code khác `0` phải đi vào error path và output không bị coi là business result nếu command chưa hoàn tất. Không gọi command từ HTTP path nếu timeout của request thấp hơn runtime command.
+
+#### `Artisan::queue(...)`
+
+```php
+$pending = Artisan::queue('reports:rebuild', ['--since' => '2026-01-01']);
+
+// Output: command được đưa vào queue; việc chạy, retry và failure chuyển sang worker lifecycle.
+```
+
+**Bản chất.** `Artisan::queue()` serialize command và parameters để worker thực thi sau, nên boundary chuyển từ caller sang queue. Nó không đồng nghĩa command đã chạy thành công và không thay thế idempotency của command handler.
+
+**Khi dùng.** Dùng khi command phù hợp queue serialization và có thể chạy ngoài request. Nếu cần payload/queue/tries rõ hoặc muốn test business logic độc lập, dispatch job/application service tường minh sẽ dễ kiểm soát hơn.
+
+> [!WARNING]
+> Khi kiểm tra, queue push thành công chỉ chứng minh producer đã enqueue; cần test serialization, retry, timeout và duplicate execution riêng. Không truyền closure, resource hoặc state request sống vào command parameters.
+
 ## Command prompts, output và isolation
 
 #### `argument()`
@@ -67,7 +99,7 @@ $since = $this->argument('since');
 **Khi dùng.** Dùng sau khi command definition đã khai báo argument; parse/validate rồi truyền value vào application service.
 
 > [!NOTE]
-> Oracle là argument thiếu/không hợp lệ bị chặn ở validation layer trước service; `argument()` tự nó chỉ đọc raw input.
+> Khi kiểm tra, argument thiếu/không hợp lệ bị chặn ở validation layer trước service; `argument()` tự nó chỉ đọc raw input.
 
 #### `option()`
 
@@ -82,7 +114,7 @@ $dryRun = $this->option('dry-run');
 **Khi dùng.** Dùng cho mode như `--dry-run`, `--queue=high`; kiểm tra option combination trước khi chạy side effect.
 
 > [!NOTE]
-> Oracle là `--dry-run` không tạo side effect và option có value sai bị từ chối; đừng dùng truthiness để phân biệt option boolean với string.
+> Khi kiểm tra, `--dry-run` không tạo side effect và option có value sai bị từ chối; đừng dùng truthiness để phân biệt option boolean với string.
 
 #### `hasArgument()`
 
@@ -97,7 +129,7 @@ $declared = $this->hasArgument('since');
 **Khi dùng.** Dùng khi code hỗ trợ nhiều command definition hoặc command composition; với command cố định, khai báo signature rõ và tránh branch reflection không cần thiết.
 
 > [!NOTE]
-> Oracle là `hasArgument()` vẫn trả true khi argument được khai báo nhưng value là null; dùng `argument()`/validation để kết luận input có giá trị.
+> Khi kiểm tra, `hasArgument()` vẫn trả true khi argument được khai báo nhưng value là null; dùng `argument()`/validation để kết luận input có giá trị.
 
 #### `hasOption()`
 
@@ -112,7 +144,7 @@ $declared = $this->hasOption('dry-run');
 **Khi dùng.** Dùng khi command wrapper cần kiểm tra capability của command; không dùng thay validation của option value.
 
 > [!NOTE]
-> Oracle là option có trong signature nhưng đang off vẫn trả true; chỉ `option('dry-run')` mới cho biết trạng thái/value hiện tại.
+> Khi kiểm tra, option có trong signature nhưng đang off vẫn trả true; chỉ `option('dry-run')` mới cho biết trạng thái/value hiện tại.
 
 - `argument()`, `option()`, `hasArgument()`, `hasOption()` đọc input khai báo; validate input ngay ở boundary command.
 - `confirm`, `choice`, `ask`, `secret`, `anticipate`, `suggest` là UX cho terminal; command automation nên có option/non-interactive mode thay vì phụ thuộc prompt.
@@ -138,7 +170,7 @@ Bus::assertDispatched(RebuildReport::class, fn (RebuildReport $job) => $job->rep
 **Khi dùng.** Dùng để test orchestration: service có dispatch đúng job sau khi validate hay không. Dùng `Bus::dispatchSync()` hoặc test handler riêng khi cần chứng minh business logic đã chạy.
 
 > [!NOTE]
-> Oracle là `assertDispatched()` phải kiểm tra đúng class, payload và timing; fake không chứng minh serialization, after-commit hay worker đã xử lý job.
+> Khi kiểm tra, `assertDispatched()` phải kiểm tra đúng class, payload và timing; fake không chứng minh serialization, after-commit hay worker đã xử lý job.
 
 #### `Bus::dispatchSync`
 
@@ -152,7 +184,7 @@ $result = Bus::dispatchSync(new RebuildReport($reportId));
 **Khi dùng.** Dùng cho command cần kết quả ngay hoặc test handler qua dispatch pipeline. Không dùng để giả lập durable delivery cho email, webhook hoặc workload dài.
 
 > [!NOTE]
-> Oracle là side effect xuất hiện ngay hoặc exception được throw ngay; nếu caller retry request, handler phải idempotent vì synchronous dispatch không tự chống duplicate.
+> Khi kiểm tra, side effect xuất hiện ngay hoặc exception được throw ngay; nếu caller retry request, handler phải idempotent vì synchronous dispatch không tự chống duplicate.
 
 #### `Queue::fake()`
 
@@ -172,7 +204,7 @@ Queue::assertPushed(RebuildReport::class, fn (RebuildReport $job) =>
 **Khi dùng.** Dùng để xác nhận queue name, delay, connection và payload trước delivery. Chạy integration test với broker thật khi cần kiểm tra serialization hoặc worker behavior.
 
 > [!NOTE]
-> Oracle nên phân biệt `Queue::assertPushed()` với trạng thái đã xử lý: pushed chỉ chứng minh producer gọi queue, không chứng minh job đã hoàn tất.
+> Khi kiểm tra, nên phân biệt `Queue::assertPushed()` với trạng thái đã xử lý: pushed chỉ chứng minh producer gọi queue, không chứng minh job đã hoàn tất.
 
 #### `Event::fake()`
 
@@ -190,7 +222,7 @@ Event::assertDispatched(ReportRebuilt::class);
 **Khi dùng.** Dùng `Event::fake([SpecificEvent::class])` hoặc `fakeFor()` để kiểm tra event contract mà vẫn cho các event khác chạy. Test listener/observer bằng test riêng khi cần.
 
 > [!NOTE]
-> Oracle là event đúng class/payload được dispatch và listener bị chặn đúng phạm vi; tạo fixture trước khi fake nếu fixture cần observer thật.
+> Khi kiểm tra, event đúng class/payload được dispatch và listener bị chặn đúng phạm vi; tạo fixture trước khi fake nếu fixture cần observer thật.
 
 #### `Notification::fake()`
 
@@ -208,7 +240,7 @@ Notification::assertSentTo($user, ReportReadyNotification::class);
 **Khi dùng.** Dùng cho application orchestration và channel selection; test `toMail()`/`toArray()` riêng để kiểm tra nội dung, test provider integration để kiểm tra delivery.
 
 > [!NOTE]
-> Oracle phải kiểm tra recipient và channel; notification queue có thể tạo duplicate khi retry nên handler/provider cần idempotency hoặc deduplication phù hợp.
+> Khi kiểm tra, phải kiểm tra recipient và channel; notification queue có thể tạo duplicate khi retry nên handler/provider cần idempotency hoặc deduplication phù hợp.
 
 #### `Mail::fake()`
 
@@ -226,7 +258,7 @@ Mail::assertSent(ReportReadyMail::class);
 **Khi dùng.** Dùng để test recipient, subject, mailable và queue intent. Kết hợp assertion HTML/text khi contract nội dung quan trọng.
 
 > [!NOTE]
-> Oracle là mailable đúng recipient/queue state; fake assertion passing không phải bằng chứng email đã tới inbox hoặc provider đã accept message.
+> Khi kiểm tra, mailable đúng recipient/queue state; fake assertion passing không phải bằng chứng email đã tới inbox hoặc provider đã accept message.
 
 #### `Http::preventStrayRequests()`
 
@@ -245,7 +277,7 @@ Http::assertSentCount(1);
 **Khi dùng.** Bật trong test suite để phát hiện URL mới chưa có fixture; khai báo fake theo host/path và assert method, headers, body và retry.
 
 > [!NOTE]
-> Oracle là request ngoài allowlist fail rõ ràng thay vì gọi Internet; đừng fake quá rộng bằng `*` nếu test cần phát hiện nhầm host hoặc rò credential.
+> Khi kiểm tra, request ngoài allowlist fail rõ ràng thay vì gọi Internet; đừng fake quá rộng bằng `*` nếu test cần phát hiện nhầm host hoặc rò credential.
 
 #### `Http::fake`
 
@@ -265,7 +297,7 @@ Http::assertSent(fn ($request) => $request->url() === 'https://billing.test/invo
 **Khi dùng.** Dùng fixture theo status/body/latency để test success, timeout, 429 và malformed response; kết hợp `preventStrayRequests()` để không lọt request ngoài ý muốn.
 
 > [!NOTE]
-> Oracle phải kiểm tra cả request gửi đi và nhánh xử lý response/error; fake 200 duy nhất không chứng minh contract của provider hoặc idempotency khi retry.
+> Khi kiểm tra, phải kiểm tra cả request gửi đi và nhánh xử lý response/error; fake 200 duy nhất không chứng minh contract của provider hoặc idempotency khi retry.
 
 | API | Kiểm thử | Giới hạn |
 | --- | --- | --- |
@@ -389,7 +421,7 @@ $results = Concurrency::run([
 **Khi dùng.** Dùng cho các I/O độc lập có input serializable và timeout riêng. Không dùng cho side effect cần durable completion, shared mutable state hoặc transaction atomic giữa các task.
 
 > [!NOTE]
-> Oracle là kết quả giữ đúng vị trí closure dù completion order khác; task throw phải có policy fail-fast/aggregate rõ và không làm transaction trở thành atomic.
+> Khi kiểm tra, kết quả giữ đúng vị trí closure dù completion order khác; task throw phải có policy fail-fast/aggregate rõ và không làm transaction trở thành atomic.
 
 Closures được serialize hoặc chạy qua process/driver khác tùy cấu hình. Capture object/resource/connection không serialize được có thể thất bại; chỉ truyền dữ liệu nhỏ, serializable và tránh chia sẻ mutable state. Mỗi task có thể mở connection riêng và tăng pressure lên database/service. `Concurrency::defer()` thích hợp cho công việc sau response trong giới hạn lifecycle của process, không phải durable queue.
 
@@ -410,12 +442,12 @@ defer(fn () => releaseTemporaryLease($leaseId))->always();
 // Output: callback có tên bị hủy nếu `skip_metrics`; cleanup lease vẫn chạy khi completion fail.
 ```
 
-**Bản chất.** Laravel `defer()` chạy sau khi response HTTP, Artisan command hoặc queued job hoàn tất thành công. Theo mặc định callback **không chạy** nếu HTTP response là 4xx/5xx hoặc command/job thất bại.
+**Bản chất.** `->always()` đổi completion policy của deferred callback: callback vẫn được flush khi lifecycle kết thúc bằng response lỗi hoặc exception, nhưng vẫn phụ thuộc process còn sống tới thời điểm flush.
 
 **Khi dùng.** Dùng cho telemetry/cleanup best-effort không được phép quyết định business response. Dùng queue hoặc outbox cho payment, webhook, email và side effect cần retry.
 
 > [!NOTE]
-> Oracle là callback thường chỉ chạy sau completion thành công, còn callback `always()` chạy cả khi response/command/job fail; process crash vẫn có thể làm mất cả hai.
+> Khi kiểm tra, callback thường chỉ chạy sau completion thành công, còn callback `always()` chạy cả khi response/command/job fail; process crash vẫn có thể làm mất cả hai.
 
 #### `->always()`
 
@@ -430,12 +462,12 @@ defer(fn () => releaseTemporaryLease($leaseId))->always();
 // Output: callback `always()` được đánh dấu chạy cả khi lifecycle kết thúc bằng exception.
 ```
 
-**Bản chất.** Laravel `defer()` chạy sau khi response HTTP, Artisan command hoặc queued job hoàn tất thành công. Theo mặc định callback **không chạy** nếu HTTP response là 4xx/5xx hoặc command/job thất bại.
+**Bản chất.** `defer()->forget($name)` hủy callback đã đăng ký bằng đúng tên trong deferred registry; nó chỉ thay đổi callback nào còn được flush trong lifecycle hiện tại, không rollback side effect đã chạy.
 
 **Khi dùng.** Dùng `always()` cho cleanup cần chạy cả khi lifecycle fail; không dùng để biến callback thành durable task.
 
 > [!NOTE]
-> Oracle là side effect cleanup chạy ở cả success và failure, nhưng không chạy nếu process bị kill trước khi deferred registry được flush.
+> Khi kiểm tra, side effect cleanup chạy ở cả success và failure, nhưng không chạy nếu process bị kill trước khi deferred registry được flush.
 
 #### `defer()->forget($name)`
 
@@ -455,7 +487,7 @@ defer(fn () => releaseTemporaryLease($leaseId))->always();
 **Khi dùng.** Dùng tên callback ổn định khi có nhánh điều kiện cần hủy cleanup/telemetry trước khi response kết thúc.
 
 > [!NOTE]
-> Oracle là callback đúng tên không chạy sau `forget()`; gọi sai tên không hủy callback khác và không tạo persistence.
+> Khi kiểm tra, callback đúng tên không chạy sau `forget()`; gọi sai tên không hủy callback khác và không tạo persistence.
 
 `defer()` giảm latency khi công việc không ảnh hưởng response, nhưng vẫn chạy trong lifecycle hiện tại. Process crash/deploy/termination có thể làm callback chưa chạy; `always()` chỉ thay điều kiện success, không thêm durability. Dùng cho best-effort telemetry/cleanup; dùng queue/outbox cho email, payment, webhook và business notification cần retry/recovery.
 
