@@ -26,6 +26,11 @@
 | `created` | Phản ứng sau INSERT thành công | Không chứng minh transaction nghiệp vụ đã commit |
 | `updating` | Kiểm tra/sửa model trước UPDATE | `isDirty()` là state chưa persist |
 | `updated` | Phản ứng sau UPDATE thành công | Không chạy cho mọi bulk update path |
+| `saving` / `saved` | Hook bao phủ cả create và update | Không đồng nghĩa transaction đã commit |
+| `deleting` / `deleted` | Hook trước/sau delete hoặc soft delete | Bulk delete và force/soft semantics phải tách |
+| `restoring` / `restored` | Hook cho khôi phục SoftDeletes | Chỉ có ý nghĩa với model dùng SoftDeletes |
+| `retrieved` / `replicating` | Hook khi hydrate hoặc clone model | Không phải persistence event và không nên tạo side effect |
+| `trashed` / `forceDeleting` / `forceDeleted` | Phân biệt soft-delete và hard-delete lifecycle | Chỉ có ý nghĩa với SoftDeletes và path delete tương ứng |
 | `Model::observe()` | Đăng ký observer cho lifecycle | Registration phải deterministic, không tạo auth decision |
 | `saveQuietly()` | Lưu model không phát model events | Có thể bỏ audit/search/cache side effect |
 | `withoutEvents()` | Tắt events trong callback scope | Scope rộng, dễ làm mất invariant/cleanup |
@@ -67,7 +72,7 @@ $invoice = Invoice::create(['tenant_id' => $tenantId]);
 **Khi dùng.** Dùng cho invariant cục bộ, default cần dựa model state hoặc chuẩn hóa field. Nếu tạo số cần uniqueness dưới cạnh tranh, vẫn phải có database unique constraint và retry collision; event không thay constraint.
 
 > [!WARNING]
-> Oracle: hai request tạo cùng candidate phải vẫn bị database unique constraint xử lý; `creating` không được xem là lock hoặc guarantee chống race.
+> Khi kiểm tra, hai request tạo cùng candidate phải vẫn bị database unique constraint xử lý; `creating` không được xem là lock hoặc guarantee chống race.
 
 #### `created`
 
@@ -86,7 +91,7 @@ static::created(function (Invoice $invoice): void {
 **Khi dùng.** Dùng cho phản ứng DB-local có thể rollback cùng transaction. Với email, webhook, search sync hoặc provider call, ghi outbox/dispatch after commit thay vì gọi trực tiếp.
 
 > [!IMPORTANT]
-> Oracle: tạo model trong transaction rồi rollback; hook có thể đã chạy nhưng row không còn. External side effect không được coi `created` là bằng chứng commit.
+> Khi kiểm tra, tạo model trong transaction rồi rollback; hook có thể đã chạy nhưng row không còn. External side effect không được coi `created` là bằng chứng commit.
 
 #### `updating`
 
@@ -125,7 +130,120 @@ static::updated(function (Order $order): void {
 **Khi dùng.** Dùng cho invalidation hoặc phát intent có kiểm soát. Bulk path phải tự phát event/invalidation hoặc dùng domain service; đừng giả định observer bao phủ mọi write path.
 
 > [!NOTE]
-> Oracle: test cả `$model->update()` và `Model::where(...)->update(...)`; chỉ path hydrate model mới có lifecycle event per record, bulk path phải có contract riêng.
+> Khi kiểm tra, test cả `$model->update()` và `Model::where(...)->update(...)`; chỉ path hydrate model mới có lifecycle event per record, bulk path phải có contract riêng.
+
+#### `saving` và `saved`
+
+```php
+static::saving(function (Invoice $invoice): void {
+    $invoice->normalized_customer = Str::lower(trim($invoice->customer_name));
+});
+
+static::saved(function (Invoice $invoice): void {
+    AuditLog::record('invoice.persisted', ['invoice_id' => $invoice->getKey()]);
+});
+// Output: saving chạy trước cả INSERT/UPDATE; saved chạy sau statement persistence cho cả hai path.
+```
+
+**Bản chất.** `saving`/`saved` bao phủ cả create và update, trong khi `creating`/`updating` chỉ nhắm một loại write. `saving` có thể chặn persistence bằng exception; `saved` chỉ chứng minh statement đã thành công, không chứng minh outer transaction đã commit.
+
+**Khi dùng.** Dùng cho normalization hoặc instrumentation chung cho cả insert/update. Nếu logic chỉ áp dụng create/update hoặc cần biết field nào đổi, chọn event hẹp hơn; không gọi external provider trong `saved` trước commit.
+
+> [!WARNING]
+> Khi kiểm tra, test cả create và update, exception ở `saving`, rollback sau `saved` và bulk update. Bulk query không hydrate từng model nên không được coi là đã chạy `saving`/`saved`.
+
+#### `deleting` và `deleted`
+
+```php
+static::deleting(function (User $user): void {
+    if ($user->isForceDeleting()) {
+        AuditLog::record('user.hard_delete_requested', ['user_id' => $user->getKey()]);
+    }
+});
+
+static::deleted(function (User $user): void {
+    SearchIndexIntent::record('user.deleted', $user->getKey());
+});
+// Output: hook phân biệt được delete lifecycle; soft/hard delete cần được xử lý theo policy riêng.
+```
+
+**Bản chất.** `deleting` chạy trước thao tác delete và có thể chặn; `deleted` chạy sau thao tác model delete. Với `SoftDeletes`, delete thường là update `deleted_at`, không phải xóa vật lý; `isForceDeleting()` cho biết path hard delete.
+
+**Khi dùng.** Dùng cho cleanup/invalidation gắn với lifecycle của từng model. Với dữ liệu bắt buộc audit hoặc external cleanup, ghi intent/outbox sau commit; bulk `delete()` và raw SQL cần path riêng.
+
+> [!IMPORTANT]
+> Khi kiểm tra, tách soft delete, force delete, rollback và bulk delete; không giả định mọi path đều tạo cùng event hoặc đã xóa dữ liệu vật lý. External cleanup phải retry/idempotent.
+
+#### `retrieved` và `replicating`
+
+```php
+static::retrieved(function (Invoice $invoice): void {
+    Metrics::increment('invoice.retrieved');
+});
+
+static::replicating(function (Invoice $invoice): void {
+    $invoice->setAttribute('number', null);
+});
+
+$copy = $invoice->replicate();
+// Output: retrieved chạy khi model được hydrate; replicating chạy trước clone và chưa INSERT bản copy.
+```
+
+**Bản chất.** `retrieved` chạy khi Eloquent hydrate model từ query; `replicating` chạy trước `replicate()` tạo bản sao chưa persist. Cả hai không chứng minh model đã được lưu và không nên phát external side effect cho mỗi lần đọc/clone.
+
+**Khi dùng.** Dùng `retrieved` cho instrumentation nhẹ, read metrics hoặc metadata nằm ngoài model state; tuyệt đối không set attribute persisted trong hook đọc. Dùng `replicating` cho chuẩn hóa field không được copy sang bản mới. Tránh query thêm trong `retrieved` vì list lớn sẽ tạo N+1.
+
+> [!WARNING]
+> Khi kiểm tra, query builder hydrate model mới phát `retrieved`, còn `toBase()`/raw query không có model event; `replicate()` chưa tạo row cho tới khi caller gọi `save()`. Không dùng hai hook này làm audit “đã ghi”.
+
+#### `trashed`, `forceDeleting` và `forceDeleted`
+
+```php
+static::trashed(function (User $user): void {
+    SearchIndexIntent::record('user.trashed', $user->getKey());
+});
+
+static::forceDeleting(function (User $user): void {
+    AuditLog::record('user.hard_delete_started', ['user_id' => $user->getKey()]);
+});
+
+static::forceDeleted(function (User $user): void {
+    AuditLog::record('user.hard_deleted', ['user_id' => $user->getKey()]);
+});
+// Output: soft-delete phát trashed; hard-delete đi qua forceDeleting/forceDeleted.
+```
+
+**Bản chất.** `trashed` đánh dấu SoftDeletes đã chuyển record sang trạng thái deleted; `forceDeleting`/`forceDeleted` bao quanh thao tác xóa vật lý. Đây là lifecycle signal, không tự bảo đảm transaction commit hoặc external cleanup đã hoàn tất.
+
+**Khi dùng.** Dùng để phân biệt policy retention, projection và audit giữa soft-delete/hard-delete. Ghi intent/outbox cho integration sau commit; không xóa object storage hay gọi provider trực tiếp trong hook trước commit.
+
+> [!IMPORTANT]
+> Khi kiểm tra, soft-delete không được bị ghi nhận như hard-delete và ngược lại; test rollback, bulk delete, `forceDelete()` và retry cleanup. Event không thay thế authorization hoặc retention policy.
+
+#### `restoring` và `restored`
+
+```php
+static::restoring(function (Post $post): void {
+    if (! $post->restored_by) {
+        throw new DomainException('restore actor is required');
+    }
+});
+
+static::restored(function (Post $post): void {
+    SearchIndexIntent::record('post.restored', $post->getKey());
+});
+
+$post->restored_by = $actorId; // set after authorization, before restore()
+$post->restore();
+// Output: deleted_at được khôi phục về null; restoring chạy trước và restored sau persistence.
+```
+
+**Bản chất.** `restoring`/`restored` là lifecycle riêng của model dùng `SoftDeletes`; chúng bao quanh việc đưa record trở lại trạng thái active. `restored` không tự authorize người khôi phục và không đảm bảo search/index đã cập nhật.
+
+**Khi dùng.** Dùng để kiểm tra policy, cập nhật projection hoặc ghi intent khi restore từng model. Authorization phải chạy trước `restore()`; nếu restore hàng loạt, xác định rõ query path có hydrate model hay cần phát intent riêng.
+
+> [!WARNING]
+> Khi kiểm tra, user không có quyền không được restore; rollback không được để projection ngoài DB tưởng record đã active. Test single restore, bulk restore và model không dùng `SoftDeletes` với error contract rõ.
 
 ## Observer và quiet mode
 
@@ -149,7 +267,7 @@ User::observe(UserObserver::class);
 **Khi dùng.** Dùng để tách hook khỏi model lớn và test observer riêng. Observer không phải authorization layer; không tự biết caller có quyền tạo/sửa model và không nên resolve request-specific mutable state từ singleton.
 
 > [!WARNING]
-> Oracle: boot application/test nhiều lần không được nhân đôi listener. Nếu một create tạo hai audit/index event, registration đang không deterministic hoặc bị gọi lặp.
+> Khi kiểm tra, boot application/test nhiều lần không được nhân đôi listener. Nếu một create tạo hai audit/index event, registration đang không deterministic hoặc bị gọi lặp.
 
 #### `saveQuietly()`
 
@@ -163,7 +281,7 @@ $user->forceFill(['last_seen_at' => now()])->saveQuietly();
 **Khi dùng.** Dùng trong maintenance/internal metadata khi đã có audit hoặc invalidation path khác. Không dùng trong request thường để né observer vì có thể làm stale search/cache hoặc mất compliance record.
 
 > [!IMPORTANT]
-> Oracle: quiet save phải có replacement audit/invalidation assertion; nếu DB đổi nhưng projection/cache không đổi, đây là mất side effect có chủ đích chứ không phải tối ưu vô hại.
+> Khi kiểm tra, quiet save phải có replacement audit/invalidation assertion; nếu DB đổi nhưng projection/cache không đổi, đây là mất side effect có chủ đích chứ không phải tối ưu vô hại.
 
 #### `withoutEvents()`
 
@@ -211,7 +329,7 @@ final class SendInvoiceCreatedMail implements ShouldQueue, ShouldHandleEventsAft
 **Khi dùng.** Dùng khi listener đọc row cần transaction commit. Listener vẫn cần idempotency, retry policy, unique notification/dedupe và failure handling; after-commit không phải exactly-once.
 
 > [!WARNING]
-> Oracle: rollback không để listener xử lý row như đã committed; queue retry sau worker crash phải không gửi duplicate mail ngoài dedupe contract.
+> Khi kiểm tra, rollback không để listener xử lý row như đã committed; queue retry sau worker crash phải không gửi duplicate mail ngoài dedupe contract.
 
 #### `event()` với domain event
 
@@ -228,7 +346,7 @@ event(new OrderPaid(
 **Khi dùng.** Phát sau khi domain state transition hợp lệ; nếu đang trong transaction và event phải durable sau commit, dùng dispatch after commit hoặc outbox. Không đưa raw model/request vào payload.
 
 > [!NOTE]
-> Oracle: event payload phải deserialize được ở worker/replay path và có version; listener sync/queued phải được phân biệt trong test vì delivery/durability khác nhau.
+> Khi kiểm tra, event payload phải deserialize được ở worker/replay path và có version; listener sync/queued phải được phân biệt trong test vì delivery/durability khác nhau.
 
 #### `dispatchAfterResponse()`
 
@@ -242,7 +360,7 @@ dispatchAfterResponse(new RebuildSmallCache($user->getKey()));
 **Khi dùng.** Chỉ dùng cho cache warm nhỏ, logging phụ hoặc cleanup có thể bỏ qua/chạy lại. Email, payment, search indexing, webhook và audit quan trọng cần queue/outbox durable.
 
 > [!WARNING]
-> Oracle: kill process sau response nhưng trước callback; work có thể mất và phải được xem là expected limitation, vì vậy không dùng API này cho side effect critical.
+> Khi kiểm tra, kill process sau response nhưng trước callback; work có thể mất và phải được xem là expected limitation, vì vậy không dùng API này cho side effect critical.
 
 ## Ví dụ trọng tâm
 

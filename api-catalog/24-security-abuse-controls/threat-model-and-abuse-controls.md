@@ -70,7 +70,7 @@ public function download(Request $request, Report $report): BinaryFileResponse
 **Khi dùng.** Gọi sau khi route/model binding đã resolve đúng tenant boundary hoặc dùng scoped binding. Kiểm tra ownership/state ngay trước side effect; không dựa vào ID client, hidden field hoặc capability URL như bằng chứng quyền.
 
 > [!WARNING]
-> Oracle: authenticated user đổi resource ID sang tenant khác phải nhận 403/404 theo contract và không tạo file access/audit side effect; signed URL hợp lệ không được bypass Policy.
+> Khi kiểm tra, authenticated user đổi resource ID sang tenant khác phải nhận 403/404 theo contract và không tạo file access/audit side effect; signed URL hợp lệ không được bypass Policy.
 
 #### `$request->validate()`
 
@@ -88,7 +88,7 @@ $data = $request->validate([
 **Khi dùng.** Đặt max length, max file/page, enum allowlist, URL scheme và array cardinality. Rule phải tương ứng với resource budget; validation 10MB không có nghĩa Nginx/PHP/queue cũng chịu được payload đó.
 
 > [!IMPORTANT]
-> Oracle: input vượt từng lớp body/web-server/PHP/framework phải fail trước khi tốn DB/queue; validation pass không có nghĩa quota hoặc business invariant đã đạt.
+> Khi kiểm tra, input vượt từng lớp body/web-server/PHP/framework phải fail trước khi tốn DB/queue; validation pass không có nghĩa quota hoặc business invariant đã đạt.
 
 #### `Request/body/file caps`
 
@@ -105,7 +105,7 @@ Route::post('/imports', ImportController::class)
 **Khi dùng.** Đặt limit theo operation, kiểm tra compressed/archive expansion, số file, page size, chunk size và disk quota. Ghi rõ lớp nào trả 413/422 và metric nào chứng minh cap được áp dụng.
 
 > [!WARNING]
-> Oracle: payload lớn hơn từng cap phải bị chặn ở lớp dự kiến; archive nén nhỏ nhưng giải nén lớn và nhiều file phải không vượt storage/CPU budget.
+> Khi kiểm tra, payload lớn hơn từng cap phải bị chặn ở lớp dự kiến; archive nén nhỏ nhưng giải nén lớn và nhiều file phải không vượt storage/CPU budget.
 
 ## Capability URL và replay
 
@@ -126,7 +126,7 @@ $url = URL::temporarySignedRoute(
 **Khi dùng.** Dùng cho capability download/action giới hạn thời gian, nhưng vẫn authorize resource/tenant tại endpoint. Không đưa secret/PII vào query string nếu URL có thể xuất hiện trong history, referrer hoặc log.
 
 > [!WARNING]
-> Oracle: sửa path/query được ký phải fail; cùng URL hợp lệ vẫn có thể replay trong expiry window nếu không có nonce/consumed state.
+> Khi kiểm tra, sửa path/query được ký phải fail; cùng URL hợp lệ vẫn có thể replay trong expiry window nếu không có nonce/consumed state.
 
 #### `$request->hasValidSignature()`
 
@@ -169,7 +169,7 @@ RateLimiter::for('exports', function (Request $request): Limit {
 **Khi dùng.** Chọn key theo threat model: user, tenant, IP, device hoặc resource; có thể kết hợp nhiều Limit cho actor và global cap. Anonymous fallback phải có policy riêng để tránh account enumeration và shared-IP false positive.
 
 > [!WARNING]
-> Oracle: một actor không được chiếm hết quota tenant nếu fairness yêu cầu; đổi IP/user-agent không được bypass bucket khi identity đã biết.
+> Khi kiểm tra, một actor không được chiếm hết quota tenant nếu fairness yêu cầu; đổi IP/user-agent không được bypass bucket khi identity đã biết.
 
 #### `Limit::perMinute()`
 
@@ -208,7 +208,7 @@ $response = Http::connectTimeout(1)
 **Khi dùng.** Kết hợp scheme/host/IP allowlist, redirect policy, response-size cap, DNS/egress firewall và audit URL. Không đưa URL user vào HTTP client chỉ vì đã đặt timeout.
 
 > [!WARNING]
-> Oracle: private IP, redirect ra private IP, DNS rebinding và response quá lớn phải bị chặn bởi lớp tương ứng; timeout chỉ giới hạn thời gian giữ worker.
+> Khi kiểm tra, private IP, redirect ra private IP, DNS rebinding và response quá lớn phải bị chặn bởi lớp tương ứng; timeout chỉ giới hạn thời gian giữ worker.
 
 #### `Http::preventStrayRequests()`
 
@@ -227,7 +227,7 @@ Http::fake([
 **Khi dùng.** Bật trong test bootstrap, khai báo fake theo host/path và assert request method/body/header. Test redirect, private IP và malformed URL ở application validator riêng.
 
 > [!IMPORTANT]
-> Oracle: test phải fail khi URL ngoài allowlist hoặc HTTP method/header bất ngờ; pass của API này không phải bằng chứng production egress đã an toàn.
+> Khi kiểm tra, test phải fail khi URL ngoài allowlist hoặc HTTP method/header bất ngờ; pass của API này không phải bằng chứng production egress đã an toàn.
 
 #### `Redaction/audit evidence`
 
@@ -246,7 +246,7 @@ logger()->warning('abuse_control_triggered', [
 **Khi dùng.** Chuẩn hóa field, hash/pseudonymize actor, retention, access control và secret scanning. Tách security event khỏi raw request log; evidence phải hỗ trợ điều tra mà không tạo thêm kho PII/credential.
 
 > [!WARNING]
-> Oracle: log snapshot phải không chứa bearer token, signed URL nguyên vẹn, password, raw file/body hoặc secret; đồng thời vẫn truy được control hit và correlation ID.
+> Khi kiểm tra, log snapshot phải không chứa bearer token, signed URL nguyên vẹn, password, raw file/body hoặc secret; đồng thời vẫn truy được control hit và correlation ID.
 
 ## Ví dụ trọng tâm
 

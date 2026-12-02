@@ -71,7 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
 **Khi dùng.** Giữ bootstrap declarative, deterministic và không thực hiện database/network side effect. Đường dẫn routes/providers phải cache-compatible và được kiểm tra ở web/CLI/test execution.
 
 > [!WARNING]
-> Oracle: boot ứng dụng qua HTTP, Artisan và queue phải tạo cùng composition graph cần thiết; `configure()` không được resolve request/user hoặc gọi external service trong bootstrap.
+> Khi kiểm tra, boot ứng dụng qua HTTP, Artisan và queue phải tạo cùng composition graph cần thiết; `configure()` không được resolve request/user hoặc gọi external service trong bootstrap.
 
 #### `withProviders()`
 
@@ -91,7 +91,7 @@ return Application::configure(basePath: dirname(__DIR__))
 **Khi dùng.** Dùng cho provider app cần explicit registration hoặc cần kiểm soát bootstrap. Kiểm tra order/dependency và behavior khi `config:cache`, `route:cache`, test và queue boot.
 
 > [!NOTE]
-> Oracle: provider cần thiết phải xuất hiện đúng một lần trong application graph; duplicate discovery/registration phải không tạo double listener, double macro hoặc double side effect.
+> Khi kiểm tra, provider cần thiết phải xuất hiện đúng một lần trong application graph; duplicate discovery/registration phải không tạo double listener, double macro hoặc double side effect.
 
 #### `withMiddleware()`
 
@@ -114,7 +114,7 @@ return Application::configure(basePath: dirname(__DIR__))
 **Khi dùng.** Đặt middleware ở đúng scope: global cho mọi request, group cho web/api, alias cho route cụ thể. Test order bằng request thật; alias tồn tại không chứng minh route đã dùng alias.
 
 > [!WARNING]
-> Oracle: route cần auth/CSRF/throttle phải chạy middleware theo thứ tự đã định; test anonymous, forbidden và valid request để phát hiện alias có nhưng không được gắn hoặc priority bị đổi.
+> Khi kiểm tra, route cần auth/CSRF/throttle phải chạy middleware theo thứ tự đã định; test anonymous, forbidden và valid request để phát hiện alias có nhưng không được gắn hoặc priority bị đổi.
 
 #### `withExceptions()`
 
@@ -124,7 +124,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (OrderNotFound $exception, Request $request) {
             return response()->json([
                 'code' => 'order_not_found',
-                'request_id' => $request->header('X-Request-Id'),
+                // Middleware đã validate/normalize request_id trước boundary này.
+                'request_id' => $request->attributes->get('request_id', 'unavailable'),
             ], 404);
         });
     })
@@ -138,7 +139,7 @@ return Application::configure(basePath: dirname(__DIR__))
 **Khi dùng.** Map domain exception sang status/code ổn định, giữ correlation ID đã redact và report unexpected exception. Không catch/render mọi exception thành 200 hoặc trả `$exception->getMessage()` cho client.
 
 > [!IMPORTANT]
-> Oracle: expected domain error phải giữ status/code contract; unexpected error phải được report với correlation ID nhưng response không lộ stack, secret hoặc SQL.
+> Khi kiểm tra, expected domain error phải giữ status/code contract; unexpected error phải được report với correlation ID nhưng response không lộ stack, secret hoặc SQL.
 
 ## Service provider lifecycle
 
@@ -167,7 +168,7 @@ final class PaymentsServiceProvider extends ServiceProvider
 **Khi dùng.** Giữ register side-effect free, lazy và deterministic. Không query DB, gọi HTTP, đọc `Auth::user()` hoặc dispatch job trong register.
 
 > [!WARNING]
-> Oracle: boot CLI/queue không có request vẫn phải hoàn tất register; test spy phải chứng minh không có DB/HTTP/job side effect trước khi service thực sự được dùng.
+> Khi kiểm tra, boot CLI/queue không có request vẫn phải hoàn tất register; test spy phải chứng minh không có DB/HTTP/job side effect trước khi service thực sự được dùng.
 
 #### `boot()`
 
@@ -190,7 +191,7 @@ final class PaymentsServiceProvider extends ServiceProvider
 **Khi dùng.** Dùng dependency đã biết và giữ boot nhanh. Nếu cần request-specific work, đăng ký middleware/listener/job thay vì chạy một lần ở provider boot.
 
 > [!NOTE]
-> Oracle: `boot()` phải chạy được trong web, CLI, queue và test bootstrap; code phụ thuộc `request()`/`Auth::user()` phải nằm ở request boundary, không ở provider lifecycle.
+> Khi kiểm tra, `boot()` phải chạy được trong web, CLI, queue và test bootstrap; code phụ thuộc `request()`/`Auth::user()` phải nằm ở request boundary, không ở provider lifecycle.
 
 #### `DeferrableProvider::provides()`
 
@@ -211,7 +212,7 @@ final class PaymentsServiceProvider extends ServiceProvider implements Deferrabl
 **Khi dùng.** Dùng cho provider nặng/ít được gọi, bảo đảm mọi binding public đều được liệt kê và test cả resolve/non-resolve path. Không defer provider có boot side effect bắt buộc ở mọi request.
 
 > [!IMPORTANT]
-> Oracle: resolve từng binding public phải trigger đúng provider; path không resolve provider không được chạy side effect bắt buộc. `provides()` thiếu token phải tạo lỗi rõ tại resolve, không fail ngẫu nhiên ở runtime.
+> Khi kiểm tra, resolve từng binding public phải trigger đúng provider; path không resolve provider không được chạy side effect bắt buộc. `provides()` thiếu token phải tạo lỗi rõ tại resolve, không fail ngẫu nhiên ở runtime.
 
 ## Deferred loading và process boundary
 
@@ -231,7 +232,7 @@ $this->app->scoped(RequestMetrics::class, fn () => new RequestMetrics());
 **Khi dùng.** Không đặt actor, tenant, request ID hoặc mutable request data vào singleton. Với Octane/queue, test nhiều request/job liên tiếp để phát hiện state leakage và reset hook sai.
 
 > [!WARNING]
-> Oracle: request/job A không được nhìn thấy tenant, actor hoặc correlation ID của request/job B khi chạy cùng worker; nếu có, lifetime binding đang sai hoặc object giữ mutable state.
+> Khi kiểm tra, request/job A không được nhìn thấy tenant, actor hoặc correlation ID của request/job B khi chạy cùng worker; nếu có, lifetime binding đang sai hoặc object giữ mutable state.
 
 ## Starter kit và verification
 
@@ -252,7 +253,7 @@ php artisan test
 **Khi dùng.** Review route/middleware/policy, validation, session/CSRF, password/MFA, dependency version và asset build trước khi mở production traffic. Giữ diff generated code và test upgrade/regenerate impact.
 
 > [!WARNING]
-> Oracle: generated route phải có auth/Policy/CSRF contract đúng; thay đổi template hoặc package không được âm thầm làm mất middleware, lộ prop nhạy cảm hoặc tạo asset mismatch trong browser cache.
+> Khi kiểm tra, generated route phải có auth/Policy/CSRF contract đúng; thay đổi template hoặc package không được âm thầm làm mất middleware, lộ prop nhạy cảm hoặc tạo asset mismatch trong browser cache.
 
 ## Ví dụ trọng tâm
 

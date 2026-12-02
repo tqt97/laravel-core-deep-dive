@@ -63,7 +63,7 @@ Bus::chain([
 **Khi dùng.** Dùng khi thứ tự là invariant: prepare trước process, process trước finalize. Mỗi job phải repeat-safe vì retry một job không đồng nghĩa toàn chain được rollback.
 
 > [!WARNING]
-> Oracle: làm job giữa fail sau khi job trước đã commit; chain phải chặn job sau nhưng không được giả định side effect của job trước biến mất.
+> Khi kiểm tra, làm job giữa fail sau khi job trước đã commit; chain phải chặn job sau nhưng không được giả định side effect của job trước biến mất.
 
 #### `PendingChain::catch()`
 
@@ -83,7 +83,7 @@ Bus::chain([
 **Khi dùng.** Chỉ ghi workflow state/outbox hoặc schedule compensation idempotent. Redact exception trước khi lưu/log; phân biệt lỗi retryable với business rejection.
 
 > [!IMPORTANT]
-> Oracle: callback chạy lại với cùng chain failure không được tạo duplicate notification/compensation; exception phải map thành retryable hay terminal state rõ ràng.
+> Khi kiểm tra, callback chạy lại với cùng chain failure không được tạo duplicate notification/compensation; exception phải map thành retryable hay terminal state rõ ràng.
 
 ## Batch lifecycle
 
@@ -105,7 +105,7 @@ $batch = Bus::batch([
 **Khi dùng.** Dùng cho independent items, reindex, export chunks hoặc fan-out work. Giới hạn batch size/concurrency theo DB/provider capacity; business completion cần state riêng nếu partial success quan trọng.
 
 > [!WARNING]
-> Oracle: hai job trong cùng batch không được được coi là ordered; nếu domain cần thứ tự, phải dùng chain/dependency hoặc state transition riêng.
+> Khi kiểm tra, hai job trong cùng batch không được được coi là ordered; nếu domain cần thứ tự, phải dùng chain/dependency hoặc state transition riêng.
 
 #### `allowFailures()`
 
@@ -124,7 +124,7 @@ $batch->dispatch();
 **Khi dùng.** Dùng khi mỗi item độc lập và cần xử lý phần còn lại. Ghi failed IDs/reason, retry có chọn lọc và quyết định domain state `completed`, `partial` hay `failed` rõ ràng.
 
 > [!IMPORTANT]
-> Oracle: một item fail không được làm mất failed ID/reason; final state phải khác nhau giữa all-success, partial-success và all-failed, không chỉ dựa vào batch `finished()`.
+> Khi kiểm tra, một item fail không được làm mất failed ID/reason; final state phải khác nhau giữa all-success, partial-success và all-failed, không chỉ dựa vào batch `finished()`.
 
 #### `then()`
 
@@ -165,7 +165,7 @@ Bus::batch($jobs)
 **Khi dùng.** Truyền batch ID, load state canonical trong callback và dùng unique/dedupe key cho notification/outbox. Không assume callback nằm trong transaction của các job.
 
 > [!NOTE]
-> Oracle: `finally()` phải ghi terminal metrics một lần theo dedupe key dù `catch()` hoặc worker callback retry; không capture request/user/DB connection từ lúc dispatch.
+> Khi kiểm tra, `finally()` phải ghi terminal metrics một lần theo dedupe key dù `catch()` hoặc worker callback retry; không capture request/user/DB connection từ lúc dispatch.
 
 ## Failure và persisted workflow state
 
@@ -185,7 +185,7 @@ if ($batch && $batch->pendingJobs > 0) {
 **Khi dùng.** Dùng khi user/admin hủy workflow hoặc circuit breaker dừng fan-out. Ghi actor/reason, cleanup partial output và giữ audit; không coi cancel là compensation.
 
 > [!WARNING]
-> Oracle: cancel trước khi job bắt đầu phải skip work; cancel trong lúc side effect phải để handler kết thúc/reconcile, không giả định `cancel()` kill process hay rollback mutation.
+> Khi kiểm tra, cancel trước khi job bắt đầu phải skip work; cancel trong lúc side effect phải để handler kết thúc/reconcile, không giả định `cancel()` kill process hay rollback mutation.
 
 #### `Batch::cancelled()`
 
@@ -206,7 +206,7 @@ public function handle(): void
 **Khi dùng.** Check trước và trong loop dài, chunk work nhỏ, idempotent và có state transition. Nếu cancellation phải ngăn tuyệt đối mutation, cần domain lock/lease ngoài batch flag.
 
 > [!IMPORTANT]
-> Race oracle: cancellation xảy ra giữa `cancelled()` và commit phải được xử lý bằng domain state/lease; boolean check đơn lẻ không phải atomic cancellation guarantee.
+> Race tiêu chí kiểm chứng: cancellation xảy ra giữa `cancelled()` và commit phải được xử lý bằng domain state/lease; boolean check đơn lẻ không phải atomic cancellation guarantee.
 
 #### `Batch::add()`
 
@@ -231,7 +231,7 @@ public function handle(): void
 **Khi dùng.** Chỉ add từ batch job phù hợp, kiểm tra cancellation, giới hạn page/total/tenant và dedupe ID. Persist discovery cursor để retry không add cùng job vô hạn.
 
 > [!WARNING]
-> Oracle: retry discovery từ cùng cursor không được enqueue trùng; tổng job phải bị giới hạn và khi quota đạt phải chuyển workflow sang terminal/error state rõ.
+> Khi kiểm tra, retry discovery từ cùng cursor không được enqueue trùng; tổng job phải bị giới hạn và khi quota đạt phải chuyển workflow sang terminal/error state rõ.
 
 #### `Batch::progress()` và `failedJobs`
 
@@ -251,7 +251,7 @@ return [
 **Khi dùng.** Expose qua admin/ops với authorization, thêm domain counters/checkpoints và tránh polling không giới hạn. `failedJobs` là signal điều tra, không phải error message public.
 
 > [!NOTE]
-> Oracle: progress UI phải phân biệt job processed với record committed/verified; một job xử lý 1.000 record không được hiển thị như 1.000 business item nếu chưa có domain counter.
+> Khi kiểm tra, progress UI phải phân biệt job processed với record committed/verified; một job xử lý 1.000 record không được hiển thị như 1.000 business item nếu chưa có domain counter.
 
 #### `SkipIfBatchCancelled`
 
