@@ -26,13 +26,17 @@
 | `model()` | Resolve một identifier thành model hoặc `null` | Không phân biệt missing input với record ngoài tenant nếu chưa validate trước |
 | `modelOrFail()` | Resolve model bắt buộc, fail khi không tìm thấy | Scope tenant phải nằm trong query trước khi exception được tạo |
 | `models()` | Batch resolve thành Eloquent collection | Có thể partial; phải quyết định completeness và thứ tự |
-| `integer()` / `boolean()` / `enum()` / `uuid()` | Typed accessors cho request input | Cast không thay validation, range check hoặc authorization |
+| `integer()` | Parse input thành integer hoặc default | Không thay validation range, required hoặc authorization |
+| `boolean()` | Parse input thành boolean hoặc default | Truthy input không phải lúc nào cũng là lựa chọn hợp lệ |
+| `enum()` / `enums()` | Parse một enum hoặc danh sách enum | Khác single value/list và failure khi có phần tử sai |
+| `uuid()` / `ulid()` | Parse identifier theo format | Không kiểm tra record tồn tại hoặc quyền truy cập |
 | `Route::query()` | Route cho HTTP `QUERY` | Proxy, client, cache và CSRF stack có thể không hỗ trợ đồng nhất |
 | `wantsMarkdown()` / `acceptsMarkdown()` | Đọc `Accept` cho `text/markdown` | Capability khác preferred representation; cần `Vary: Accept` |
 | `response()->markdown()` | Response có media type Markdown | Không parse, render HTML hoặc sanitize Markdown |
 | `make:resource --json-api` | Scaffold resource JSON:API | Tạo file không tự tạo route, policy hay include contract |
 | `JsonApiResource` | Serialize resource object JSON:API | Attributes/relationships phải là public allowlist |
 | `toResource()` / `toResourceCollection()` | Discovery/serialize model hoặc collection | Convention không ổn định và không tự chữa N+1 |
+| `#[UseResource(...)]` | Khai báo resource discovery trên model | Explicit mapping vẫn cần khi một model có nhiều public representation |
 | `maxRelationshipDepth()` | Giới hạn include graph | Không thay authorization, query budget hoặc policy |
 | `Cache::touch()` | Gia hạn TTL value hiện hữu | Không tạo key khi miss; semantics phụ thuộc store |
 | `alwaysOnOneServer()` | Default single-server cho scheduled tasks phía sau | Cần shared lock và identity ổn định |
@@ -105,40 +109,101 @@ $foundIds = $projects->modelKeys();
 > [!NOTE]
 > Nếu mọi ID bắt buộc, so sánh tập input với `modelKeys()` rồi trả lỗi cụ thể; nếu cần giữ thứ tự client, reorder theo input sau lookup. Policy vẫn phải áp dụng cho từng model hoặc tập model theo nghiệp vụ.
 
-#### `integer()` và `boolean()`
+#### `integer()`
 
 ```php
 $perPage = $request->integer('per_page', 20, strict: true);
-$archived = $request->boolean('archived', default: false, strict: true);
 
-// Input per_page="abc", archived="unknown" với strict=true.
-// Output: default tương ứng thay vì coi chuỗi sai kiểu là giá trị hợp lệ.
+// Input per_page="abc" với strict=true.
+// Output: 20; chuỗi sai kiểu không được coi là integer hợp lệ.
 ```
 
-**Bản chất.** Typed accessor đọc input và trả primitive đã cast hoặc default trong trường hợp strict không chấp nhận giá trị. Nó giải quyết parse tại request boundary, không chạy rule range, required, authorization hay business validation.
+**Bản chất.** `integer()` đọc input và trả integer đã parse hoặc default khi strict mode không chấp nhận giá trị. Nó chỉ xử lý kiểu tại request boundary, không chạy rule range, required, authorization hay business validation.
 
 **Khi dùng.** Dùng để chuẩn hóa option tùy chọn trước khi truyền vào query/paginator. Dùng Validator/Form Request cho `per_page` phải nằm trong 1–100 hoặc field bắt buộc phải xuất hiện.
 
 > [!WARNING]
-> Đừng coi `integer()` là chống input xấu: `0`, số âm và giá trị quá lớn vẫn có thể là integer hợp lệ về mặt kiểu. Test riêng type error, boundary range và missing field.
+> `integer()` không chống input xấu: `0`, số âm và giá trị quá lớn vẫn có thể là integer hợp lệ về mặt kiểu. Test riêng type error, boundary range và missing field.
 
-#### `enum()`, `enums()`, `uuid()` và `ulid()`
+#### `boolean()`
+
+```php
+$archived = $request->boolean('archived', default: false, strict: true);
+
+// Input archived="unknown" với strict=true.
+// Output: false; giá trị không hợp lệ không được coi là lựa chọn bật cờ.
+```
+
+**Bản chất.** `boolean()` chuẩn hóa input thành true/false theo các giá trị boolean mà accessor hỗ trợ, hoặc trả default. Nó không chứng minh field đã xuất hiện và không thay validation của domain.
+
+**Khi dùng.** Dùng cho option như filter/toggle tùy chọn sau khi đã quyết định rõ semantics của missing, false và invalid. Với flag bắt buộc, dùng validation để phân biệt thiếu field với giá trị false.
+
+> [!NOTE]
+> Test riêng `false`, `0`, `off`, chuỗi không hợp lệ và missing input theo contract ứng dụng. Không dùng truthiness của PHP để thay semantics parse của accessor.
+
+#### `enum()`
 
 ```php
 $sort = $request->enum('sort', SortOrder::class, SortOrder::Newest);
-$ids = $request->enums('ids', OrderId::class, default: []);
-$requestId = $request->uuid('request_id');
-$jobId = $request->ulid('job_id');
 
-// Output: enum/UUID/ULID đúng contract hoặc default/null theo accessor; parse thành công không cấp quyền truy cập record.
+// Input sort="oldest".
+// Output: một SortOrder enum; giá trị không thuộc enum dùng default đã khai báo.
 ```
 
-**Bản chất.** Các accessor chuyển input về enum/value object tương ứng. `enum()` phù hợp một giá trị; `enums()` phù hợp danh sách. UUID/ULID được parse theo định dạng định danh, không kiểm tra record tồn tại.
+**Bản chất.** `enum()` parse một input thành một case của backed enum và có thể trả default khi không resolve được. Nó không kiểm tra quyền, trạng thái nghiệp vụ hoặc record liên quan.
 
-**Khi dùng.** Dùng để tách parsing khỏi controller và để downstream nhận kiểu rõ ràng. Kết hợp validation khi giá trị phải thuộc allowlist nghiệp vụ hoặc field bắt buộc phải xuất hiện.
+**Khi dùng.** Dùng cho một lựa chọn hữu hạn như sort direction hoặc workflow mode. Nếu giá trị bắt buộc phải hợp lệ, validate trước hoặc reject default để không biến input sai thành hành vi mặc định.
+
+> [!WARNING]
+> Khi kiểm tra, enum case hợp lệ tạo đúng case; input sai, missing và default phải có outcome được phân biệt. Không dùng default để che lỗi client ở endpoint yêu cầu lựa chọn bắt buộc.
+
+#### `enums()`
+
+```php
+$statuses = $request->enums('status', OrderStatus::class, default: []);
+
+// Input status=["paid", "pending"];
+// Output: danh sách OrderStatus đã parse; một phần tử sai phải theo policy reject/partial rõ ràng.
+```
+
+**Bản chất.** `enums()` parse một danh sách input thành nhiều enum case. Đây là list boundary nên cần kiểm soát kiểu array, số phần tử, duplicate và semantics khi một phần tử không hợp lệ.
+
+**Khi dùng.** Dùng cho filter nhiều trạng thái hoặc bulk command có allowlist enum. Không dùng default `[]` nếu thiếu hoặc sai input phải trả validation error.
 
 > [!NOTE]
-> Negative case phải bao gồm enum không tồn tại, UUID/ULID malformed và danh sách có phần tử lỗi. Không dùng fallback mặc định để biến input bắt buộc thành lựa chọn hợp lệ ngoài ý muốn.
+> Test list rỗng, duplicate, phần tử malformed và input không phải array. Với filter public, nên reject toàn bộ request bằng lỗi validation khi một phần tử sai; không âm thầm bỏ phần tử lỗi vì caller sẽ tưởng mọi trạng thái đã được áp dụng.
+
+#### `uuid()`
+
+```php
+$requestId = $request->uuid('request_id');
+
+// Input request_id="not-a-uuid".
+// Output: null/default theo accessor; parse thành công vẫn không cấp quyền truy cập resource.
+```
+
+**Bản chất.** `uuid()` parse input theo định dạng UUID và trả value đã chuẩn hóa hoặc fallback. Nó chỉ xác nhận shape/format ở request boundary, không kiểm tra UUID có tồn tại hay thuộc tenant nào.
+
+**Khi dùng.** Dùng khi downstream cần UUID object/string có contract rõ. Kết hợp validation và tenant-scoped lookup trước khi dùng làm khóa resource.
+
+> [!WARNING]
+> UUID hợp lệ nhưng không thuộc tenant vẫn phải bị reject ở lookup/authorization. Không coi parse thành công là bằng chứng resource tồn tại hoặc caller có quyền.
+
+#### `ulid()`
+
+```php
+$jobId = $request->ulid('job_id');
+
+// Input job_id có format ULID hợp lệ.
+// Output: ULID đã parse; thứ tự/độ tồn tại của job vẫn do storage và policy quyết định.
+```
+
+**Bản chất.** `ulid()` parse identifier theo format ULID, tách validation shape khỏi việc resolve model. Đặc tính sortable của ULID không tự tạo ordering query đúng hoặc authorization.
+
+**Khi dùng.** Dùng cho public identifier hoặc job/resource key khi domain đã chọn ULID. Luôn áp dụng lookup có scope và kiểm tra quyền sau parse.
+
+> [!NOTE]
+> Test malformed value, casing/normalization theo contract và ULID hợp lệ nhưng không tồn tại. Không dùng tính sortable của ULID thay cho `ORDER BY` hoặc consistency policy.
 
 ## HTTP QUERY và Markdown negotiation
 
@@ -174,7 +239,7 @@ $response = $request->wantsMarkdown()
 **Khi dùng.** Dùng để chọn representation chính khi endpoint công bố Markdown cùng fallback HTML/JSON. Response thay đổi theo `Accept` phải có `Vary: Accept` nếu đi qua shared cache.
 
 > [!NOTE]
-> Oracle phải kiểm tra cả `Content-Type` lẫn body với header có nhiều media type/q-value. `wantsMarkdown() === true` chỉ có ý nghĩa sau khi authorization đã pass.
+> Khi kiểm tra, phải kiểm tra cả `Content-Type` lẫn body với header có nhiều media type/q-value. `wantsMarkdown() === true` chỉ có ý nghĩa sau khi authorization đã pass.
 
 #### `acceptsMarkdown()`
 
@@ -263,6 +328,26 @@ $resource = $post->toResource(PostResource::class);
 > [!NOTE]
 > Test nên assert resource class và field allowlist, sau đó mới assert JSON. Discovery đúng tên không chứng minh policy đã chạy; authorize model trước khi serialize.
 
+#### `#[UseResource(...)]`
+
+```php
+#[UseResource(PostResource::class)]
+final class Post extends Model
+{
+    // Model luôn discover được resource mặc định khi gọi toResource().
+}
+
+$resource = $post->toResource();
+// Output: discovery chọn PostResource theo mapping attribute; không cần truyền class tại call site.
+```
+
+**Bản chất.** `#[UseResource(...)]` gắn mapping model → resource vào metadata của model để `toResource()`/discovery có thể chọn resource mặc định. Attribute này quyết định representation mapping, không authorize model, eager-load relationship hoặc kiểm soát field public.
+
+**Khi dùng.** Dùng khi một model có một representation mặc định ổn định trên toàn application. Nếu cùng model phục vụ admin, public API và internal export với schema khác nhau, truyền resource class tường minh thay vì để discovery che khuất quyết định tại endpoint.
+
+> [!WARNING]
+> Khi kiểm tra, mapping attribute phải chọn đúng resource và endpoint vẫn giữ allowlist/authorization riêng; refactor namespace hoặc đổi mapping là thay đổi response contract. Không serialize relationship chỉ vì resource đã được discover thành công.
+
 #### `toResourceCollection()`
 
 ```php
@@ -312,7 +397,7 @@ if (! $refreshed) {
 **Khi dùng.** Dùng cho lease-like cache hoặc session hint cần kéo dài khi còn hoạt động. Cache không phải source of truth; cần behavior khi `false`, store timeout hoặc key bị eviction.
 
 > [!WARNING]
-> Custom store phải triển khai đúng touch semantics. Integration test phải chạy trên driver production; fake có thể cho `true` nhưng không chứng minh TTL thực tế được cập nhật.
+> Integration test phải chứng minh ba case trên driver production: key tồn tại thì value không đổi và expiry được kéo dài, key thiếu/đã hết hạn không bị tạo lại, còn store không hỗ trợ phải trả failure theo contract. Fake trả `true` không chứng minh TTL thật đã được cập nhật.
 
 #### `Schedule::alwaysOnOneServer()`
 

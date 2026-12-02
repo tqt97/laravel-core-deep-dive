@@ -35,7 +35,7 @@
 
 ```php
 $users = User::where('tenant_id', $tenantId)->where('active', true)->get();
-// Output: output và side effect phải khớp contract của where.
+// Output: chỉ trả active documents của tenant; BSON type và compound index quyết định query plan.
 ```
 
 **Bản chất.** where xây filter document; index và type của field quyết định query plan.
@@ -43,15 +43,13 @@ $users = User::where('tenant_id', $tenantId)->where('active', true)->get();
 **Khi dùng.** Dùng filter field có index và BSON type thống nhất; scope tenant trước khi query và kiểm tra explain cho collection lớn.
 
 > [!WARNING]
-> Oracle là query chỉ trả document trong tenant/field allowlist; không nối field/operator từ user vào `where` hoặc dùng thiếu index cho endpoint public.
-
-> [!IMPORTANT]
+> Khi kiểm tra, query chỉ trả document trong tenant/field allowlist; không nối field/operator từ user vào `where` hoặc dùng thiếu index cho endpoint public.
 
 #### `aggregate`
 
 ```php
 $stats = User::raw(fn ($collection) => $collection->aggregate($pipeline));
-// Output: output và side effect phải khớp contract của aggregate.
+// Output: aggregation trả cursor/result shape của MongoDB; pipeline phải giới hạn stage, field và cardinality.
 ```
 
 **Bản chất.** Aggregation phù hợp xử lý gần storage; cần kiểm soát pipeline, memory và driver result shape.
@@ -59,15 +57,13 @@ $stats = User::raw(fn ($collection) => $collection->aggregate($pipeline));
 **Khi dùng.** Dùng khi projection/group/join-like pipeline nên chạy gần storage và output đã được giới hạn field. Allowlist stage/operator khi pipeline có input từ user.
 
 > [!WARNING]
-> Oracle là pipeline có `$limit`/memory budget và không làm lộ field tenant; aggregation failure không được trả raw Mongo error ra API.
-
-> [!IMPORTANT]
+> Khi kiểm tra, pipeline có `$limit`/memory budget và không làm lộ field tenant; aggregation failure không được trả raw Mongo error ra API.
 
 #### `embedded relations`
 
 ```php
 $order->items()->createMany($items);
-// Output: output và side effect phải khớp contract của embedded relations.
+// Output: child documents được ghi vào mảng embedded của Order; document size và atomic update budget vẫn áp dụng.
 ```
 
 **Bản chất.** Embedded data giảm round-trip nhưng tăng kích thước document và coupling lifecycle; reference phù hợp aggregate độc lập.
@@ -75,9 +71,7 @@ $order->items()->createMany($items);
 **Khi dùng.** Dùng cho child data bounded, đọc cùng aggregate và cần atomic update trong một document. Chọn reference relation khi child có lifecycle/access pattern riêng.
 
 > [!NOTE]
-> Oracle là document size/update cost vẫn trong budget; embedded không phải shortcut để bỏ authorization hoặc normalize dữ liệu tăng trưởng vô hạn.
-
-> [!IMPORTANT]
+> Khi kiểm tra, document size/update cost vẫn trong budget; embedded không phải shortcut để bỏ authorization hoặc normalize dữ liệu tăng trưởng vô hạn.
 
 ## Kết nối và model tối thiểu
 
@@ -90,7 +84,7 @@ $order->items()->createMany($items);
         'database' => env('MONGODB_DATABASE', 'app'),
     ],
 ],
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: connection mongodb lấy DSN/database từ environment; secret không nằm trong source config.
 ```
 
 ```php
@@ -104,7 +98,7 @@ class Event extends Model
 
     protected $fillable = ['tenant_id', 'kind', 'occurred_at', 'payload'];
 }
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: Event dùng MongoDB Eloquent model và không tự chuyển sang SQL connection mặc định.
 ```
 
 Model Mongo kế thừa `MongoDB\Laravel\Eloquent\Model`; package ánh xạ collection theo convention và ánh xạ `$model->id` sang `_id`. Đừng assume ID BSON luôn là string ở mọi điểm API boundary: ObjectId trong raw driver/embedded data có kiểu riêng; serialize có kiểm soát và chuẩn hóa khi đưa vào URL/JSON.
@@ -129,7 +123,7 @@ class Order extends Model
         return $this->embedsMany(OrderLine::class);
     }
 }
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: OrderLine được lưu embedded trong Order; không có bảng con SQL để join theo semantics relational.
 ```
 
 Modeling nên bắt đầu từ query/read/write access pattern và growth bound, không chuyển schema SQL sang document 1:1. Nếu cần referential integrity mạnh hoặc cập nhật nhiều aggregate atomic, cân nhắc giữ invariant ở cùng document, transaction có chủ đích, hoặc chọn SQL cho phần dữ liệu phù hợp hơn.
@@ -146,7 +140,7 @@ $events = Event::query()
     ->orderByDesc('occurred_at')
     ->limit(100)
     ->get(['kind', 'occurred_at', 'payload']);
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: query trả tối đa 100 documents trong tenant; payload cần projection/redaction trước khi trả ra ngoài.
 ```
 
 Tạo index theo pattern filter + sort + projection và cardinality thực tế; unique index phải đặt tại MongoDB để bảo vệ race. Dùng `MongoDB\Laravel\Schema\Blueprint` khi migration cần index/collection APIs riêng. Không giả định mọi method của SQL `Schema`, foreign key, schema introspection hoặc database command đều được package hỗ trợ đầy đủ.
@@ -168,7 +162,7 @@ DB::connection('mongodb')->transaction(function () use ($orderId): void {
         'type' => 'order.paid',
     ]);
 });
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: order và outbox cùng commit trên MongoDB session; transaction không bao phủ SQL/connection khác.
 ```
 
 Chỉ dùng transaction khi invariant thực sự trải qua nhiều document. Transaction tăng latency và contention; không gọi network/provider, gửi email hay dispatch side effect không idempotent bên trong callback có thể retry. Kiểm tra write concern/read concern và retryable error semantics theo topology/driver; không suy ra behavior y hệt MySQL chỉ vì gọi facade `DB::transaction()`.

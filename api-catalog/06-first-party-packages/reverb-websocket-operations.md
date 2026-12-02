@@ -37,7 +37,7 @@
 
 ```php
 broadcast(new OrderUpdated($order));
-// Output: output và side effect phải khớp contract của broadcast.
+// Output: event được đưa vào broadcast pipeline; client nhận hay không còn phụ thuộc queue, channel auth và reconnect.
 ```
 
 **Bản chất.** Publish event tới channel; authorization, reconnect và replay không tự được bảo đảm.
@@ -45,15 +45,13 @@ broadcast(new OrderUpdated($order));
 **Khi dùng.** Dùng để phát event sau khi domain state đã commit và payload đã được allowlist. Với notification quan trọng, lưu state/replay riêng thay vì coi WebSocket là delivery ledger.
 
 > [!WARNING]
-> Oracle là client không nhận event không đồng nghĩa command thất bại; broadcast cần auth, reconnect và duplicate handling riêng.
-
-> [!IMPORTANT]
+> Khi kiểm tra, client không nhận event không đồng nghĩa command thất bại; broadcast cần auth, reconnect và duplicate handling riêng.
 
 #### `PrivateChannel`
 
 ```php
 new PrivateChannel('orders.'.$order->id);
-// Output: output và side effect phải khớp contract của PrivateChannel.
+// Output: channel name được tạo cho resource; quyền subscribe vẫn do authorization callback/server quyết định.
 ```
 
 **Bản chất.** Private/presence channel cần authorize actor-resource ở server, không tin channel name từ client.
@@ -61,15 +59,13 @@ new PrivateChannel('orders.'.$order->id);
 **Khi dùng.** Dùng cho channel cần server authorize actor với resource/tenant. Presence chỉ trả metadata tối thiểu cần cho UX.
 
 > [!WARNING]
-> Oracle là user không thuộc resource nhận 403 và không subscribe được; allowed origin không thay channel authorization.
-
-> [!IMPORTANT]
+> Khi kiểm tra, user không thuộc resource nhận 403 và không subscribe được; allowed origin không thay channel authorization.
 
 #### `toOthers`
 
 ```php
 broadcast(new OrderUpdated($order))->toOthers();
-// Output: output và side effect phải khớp contract của toOthers.
+// Output: socket ID hiện tại bị loại khỏi fan-out; socket khác vẫn nhận event nếu broadcast delivery thành công.
 ```
 
 **Bản chất.** Loại socket hiện tại khỏi broadcast; không phải dedupe hoặc delivery guarantee cho client khác.
@@ -77,7 +73,7 @@ broadcast(new OrderUpdated($order))->toOthers();
 **Khi dùng.** Dùng khi client gửi mutation không cần nhận lại chính event vừa phát. Giữ socket ID đúng request và không dùng API này để chống duplicate.
 
 > [!NOTE]
-> Oracle là socket hiện tại bị loại khỏi fan-out còn socket khác vẫn có thể nhận; reconnect/retry vẫn có thể tạo event lặp.
+> Khi kiểm tra, socket hiện tại bị loại khỏi fan-out còn socket khác vẫn có thể nhận; reconnect/retry vẫn có thể tạo event lặp.
 
 #### `reverb:start`
 
@@ -91,7 +87,7 @@ php artisan reverb:start --host=0.0.0.0 --port=8080
 **Khi dùng.** Dùng dưới Supervisor/container process manager với TLS termination, readiness và graceful shutdown rõ. Không chạy foreground không giám sát trong production.
 
 > [!WARNING]
-> Oracle là public `REVERB_HOST` không bị nhầm với bind `REVERB_SERVER_HOST`; worker restart/drain phải có reconnect policy cho client.
+> Khi kiểm tra, public `REVERB_HOST` không bị nhầm với bind `REVERB_SERVER_HOST`; worker restart/drain phải có reconnect policy cho client.
 
 #### `REVERB_HOST` và `REVERB_SERVER_HOST`
 
@@ -108,9 +104,9 @@ REVERB_PORT=443
 **Khi dùng.** Dùng giá trị public qua TLS/reverse proxy và bind private trong container/network. Client build-time config phải trỏ public endpoint, không trỏ port nội bộ.
 
 > [!NOTE]
-> Oracle là backend publish được tới server và browser handshake được qua public origin; không expose app secret trong Vite bundle.
+> Khi kiểm tra, backend publish được tới server và browser handshake được qua public origin; không expose app secret trong Vite bundle.
 
-#### Reverb scaling với Redis Pub/Sub
+#### `REVERB_SCALING_ENABLED` với Redis Pub/Sub
 
 ```env
 REVERB_SCALING_ENABLED=true
@@ -123,9 +119,7 @@ REVERB_SCALING_CHANNEL=private-reverb
 **Khi dùng.** Dùng khi nhiều node cần fan-out đồng nhất, kèm load balancer sticky/draining và capacity budget. Theo dõi Redis latency, channel fan-out và connection count.
 
 > [!WARNING]
-> Oracle là event tới đúng node/socket trong topology nhiều node nhưng disconnect vẫn mất event nếu không có replay layer; Redis outage không được che bằng cách silently drop broadcast quan trọng.
-
-> [!IMPORTANT]
+> Khi kiểm tra, event tới đúng node/socket trong topology nhiều node nhưng disconnect vẫn mất event nếu không có replay layer; Redis outage không được che bằng cách silently drop broadcast quan trọng.
 
 ## Phân biệt ba luồng dữ liệu
 
@@ -147,7 +141,7 @@ REVERB_SERVER_PORT=8080
 # Host public phía sau TLS reverse proxy/load balancer:
 REVERB_HOST=ws.example.com
 REVERB_PORT=443
-# Output: runtime đọc biến cấu hình theo deployment environment; không đưa secret vào source control.
+# Output: Reverb bind `0.0.0.0:8080` trong private network, còn client kết nối qua public TLS host `wss://ws.example.com:443`.
 ```
 
 Giữ `REVERB_APP_SECRET` ở server-side secret store; browser chỉ cần public app key. Không expose port nội bộ trực tiếp nếu edge proxy là nơi terminate TLS và enforce network policy.
@@ -162,7 +156,7 @@ Broadcast::channel('orders.{order}', function (User $user, Order $order): bool {
     return $user->tenant_id === $order->tenant_id
         && $user->can('view', $order);
 });
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: private channel chỉ authorize user cùng tenant và có policy view Order; origin allowlist không thay rule này.
 ```
 
 Với SPA Sanctum, broadcast auth route phải dùng middleware đúng cho stateful cookie hoặc API bearer flow; không mở endpoint authorization công khai để “sửa” lỗi kết nối.
@@ -181,7 +175,7 @@ location / {
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_pass http://reverb:8080;
 }
-<!-- Output: artifact minh họa đúng contract của package; cần verify bằng consumer-like integration test. -->
+<!-- Output: Nginx chuyển tiếp WebSocket upgrade tới Reverb private service; TLS termination và reconnect vẫn thuộc hạ tầng/client policy. -->
 ```
 
 Đây là khung cấu hình, cần rà TLS, trusted proxy, URI routing, header sanitation và timeout theo hạ tầng. Không tin forwarded headers từ client internet trực tiếp. Quản lý process bằng Supervisor/systemd/container orchestrator; dùng `php artisan reverb:restart` khi deploy để đóng kết nối có kiểm soát rồi cho process manager khởi động lại.
@@ -197,7 +191,7 @@ location / {
 
 ```env
 REVERB_SCALING_ENABLED=true
-# Output: runtime đọc biến cấu hình theo deployment environment; không đưa secret vào source control.
+# Output: các node dùng Redis Pub/Sub để fan-out broadcast; node offline không nhận lại message đã phát.
 ```
 
 Các Reverb node dùng Redis trung tâm để fan-out message qua Pub/Sub; đặt sau load balancer và bảo đảm mọi node dùng cùng Redis topology. Redis Pub/Sub không durable: consumer/node offline không nhận lại message đã phát. Dữ liệu quan trọng cần nguồn bền vững riêng; client nên tải lại snapshot qua HTTP/API khi reconnect. Đừng nhầm Redis scaling của Reverb với queue connection phát broadcast jobs.

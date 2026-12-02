@@ -84,7 +84,7 @@ data_forget($payload, 'profile.internal_note');
 **Khi dùng.** Dùng để làm sạch cấu trúc tạm trước serialization; output public vẫn nên dùng resource/allowlist riêng.
 
 > [!WARNING]
-> Với wildcard, assert số node bị xóa. Xóa field không thay authorization hoặc schema allowlist.
+> Với wildcard, assert số node bị xóa và kiểm tra target không còn key nhạy cảm trước serialization. Xóa field không thay authorization hoặc schema allowlist; path không tồn tại cũng phải có outcome được caller chấp nhận.
 
 ## Arr cho array shape
 
@@ -191,7 +191,7 @@ $profile = retry(
 > [!IMPORTANT]
 > Callback gửi email/charge tiền/tạo record có thể lặp side effect. Test attempt count, non-retryable exception, delay và timeout provider.
 
-#### `Lottery`
+#### `Lottery::odds()`
 
 ```php
 Lottery::odds(1, 100)
@@ -206,7 +206,7 @@ Lottery::odds(1, 100)
 **Khi dùng.** Dùng cho telemetry/diagnostic để giảm chi phí log/trace.
 
 > [!NOTE]
-> Dùng `Lottery::fix()`, `alwaysWin()` hoặc `alwaysLose()` trong test; không assert kết quả ngẫu nhiên.
+> Trong test, dùng `Lottery::fix()`, `alwaysWin()` hoặc `alwaysLose()` và assert callback winner/loser chạy đúng số lần. Production sampling không được làm security gate hoặc correctness condition.
 
 ## Fluent flow và memoization
 
@@ -229,9 +229,14 @@ $label = with($invoice, fn (Invoice $value) => $value->number);
 #### `once()`
 
 ```php
-$token = once(fn () => createExpensiveToken());
-$again = once(fn () => createExpensiveToken());
-// Output: callback được memoize theo call site/execution scope; không phải cache giữa request.
+function requestToken(): string
+{
+    return once(fn () => createExpensiveToken());
+}
+
+$token = requestToken();
+$again = requestToken();
+// Output: cùng một token trong execution scope vì callback nằm tại cùng call site; không phải cache giữa request.
 ```
 
 **Bản chất.** `once()` memoize callback result trong execution scope; không có TTL, invalidation hay distributed lock.

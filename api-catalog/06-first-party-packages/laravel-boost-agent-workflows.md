@@ -33,7 +33,7 @@
 
 ```php
 // php artisan boost:install
-// Output: output và side effect phải khớp contract của boost:install.
+// Output: Boost tạo guideline/tool resources trong project; generated diff cần được review trước khi commit.
 ```
 
 **Bản chất.** Sinh guidelines/tools theo project; phải review file generated trước commit.
@@ -41,7 +41,7 @@
 **Khi dùng.** Dùng khi khởi tạo Boost trong repo mới; review danh sách file được tạo, loại local-only config và không commit credential/tool permission ngoài policy.
 
 > [!WARNING]
-> Oracle là generated files đúng allowlist và không ghi đè local customization; chạy install trong branch riêng để diff trước khi commit.
+> Khi kiểm tra, generated files đúng allowlist và không ghi đè local customization; chạy install trong branch riêng để diff trước khi commit.
 
 #### `boost:validate`
 
@@ -55,15 +55,13 @@ php artisan boost:validate
 **Khi dùng.** Dùng sau install/update và trong CI trước khi agent thao tác repo. Kết hợp diff review để kiểm tra nội dung rule, không chỉ exit code.
 
 > [!NOTE]
-> Oracle là validation fail khi guideline/schema/tool config hỏng và không thực thi write operation; passing validation không chứng minh rule an toàn với mọi prompt/agent.
-
-> [!IMPORTANT]
+> Khi kiểm tra, validation fail khi guideline/schema/tool config hỏng và không thực thi write operation; passing validation không chứng minh rule an toàn với mọi prompt/agent.
 
 #### `boost:update`
 
 ```php
 // php artisan boost:update --no-discover
-// Output: output và side effect phải khớp contract của boost:update.
+// Output: `--no-discover` chỉ refresh resources hiện có, không tự thêm guidance từ package mới.
 ```
 
 **Bản chất.** Cập nhật tài nguyên đã chọn; --no-discover tránh tự thêm package guidance ngoài ý muốn.
@@ -71,15 +69,13 @@ php artisan boost:validate
 **Khi dùng.** Dùng khi package/guideline thay đổi và muốn đồng bộ tài nguyên đã chọn. `--no-discover` phù hợp khi muốn update có phạm vi cố định, không tự quét thêm package.
 
 > [!WARNING]
-> Oracle là diff chỉ chứa file/version đã dự kiến; update có thể thay đổi instruction agent nên phải review như code, không chạy mù trong CI production.
-
-> [!IMPORTANT]
+> Khi kiểm tra, diff chỉ chứa file/version đã dự kiến; update có thể thay đổi instruction agent nên phải review như code, không chạy mù trong CI production.
 
 #### `boost:mcp`
 
 ```php
 // php artisan boost:mcp
-// Output: output và side effect phải khớp contract của boost:mcp.
+// Output: MCP capability được đăng ký theo workspace/client config; quyền tool vẫn cần allowlist và approval.
 ```
 
 **Bản chất.** Đăng ký capability MCP; quyền đọc code/schema/log phải giới hạn theo workspace và process.
@@ -87,15 +83,13 @@ php artisan boost:validate
 **Khi dùng.** Dùng để khởi động MCP capability phục vụ agent development với workspace đã allowlist. Tách local tool khỏi endpoint production và giới hạn read/write/execute capability.
 
 > [!WARNING]
-> Oracle là MCP server không đọc secret/tenant data ngoài scope và mọi tool write có approval/audit; discovery không phải authorization.
-
-> [!IMPORTANT]
+> Khi kiểm tra, MCP server không đọc secret/tenant data ngoài scope và mọi tool write có approval/audit; discovery không phải authorization.
 
 #### `boost:record-rule`
 
 ```php
 // php artisan boost:record-rule
-// Output: output và side effect phải khớp contract của boost:record-rule.
+// Output: rule được ghi vào project workflow/index; wording và phạm vi rule trở thành artifact cần review.
 ```
 
 **Bản chất.** Ghi rule vào project workflow; rule mới ảnh hưởng agent nên cần review như code/config.
@@ -103,9 +97,7 @@ php artisan boost:validate
 **Khi dùng.** Dùng để ghi project rule có tính ổn định vào workflow chung, sau khi team đã thống nhất wording và phạm vi. Rule nên nói rõ trigger, evidence và giới hạn.
 
 > [!NOTE]
-> Oracle là rule mới được version-control, không mâu thuẫn AGENTS/policy và không biến preference thành quyền thực thi.
-
-> [!IMPORTANT]
+> Khi kiểm tra, rule mới được version-control, không mâu thuẫn AGENTS/policy và không biến preference thành quyền thực thi.
 
 ## Boost gồm những lớp nào?
 
@@ -124,7 +116,7 @@ Không đánh đồng Boost với Laravel AI SDK (ứng dụng gọi model), MCP
 ```shell
 composer require laravel/boost --dev
 php artisan boost:install
-# Output: command tạo state/exit code được mô tả trong phần này; production cần kiểm tra process lifecycle.
+# Output: package được cài ở dev-only và `boost:install` tạo guideline/tool resources; cần review generated diff trước commit.
 ```
 
 `boost:install` phát sinh guideline/skill/MCP config phù hợp với agent và package được chọn. Trước khi commit generated files, xác định file nào nên chia sẻ cho team, file nào chứa local configuration hoặc tự sinh và cần ignore. Khi update package/guidelines:
@@ -132,7 +124,7 @@ php artisan boost:install
 ```shell
 php artisan boost:update
 php artisan boost:update --no-discover
-# Output: command tạo state/exit code được mô tả trong phần này; production cần kiểm tra process lifecycle.
+# Output: `boost:update` refresh discovery/guideline state; `--no-discover` không tự quét thêm package mới.
 ```
 
 `boost:update` có thể phát hiện package mới và đưa ra prompt để publish thêm hướng dẫn; `--no-discover` chỉ cập nhật tài nguyên hiện có. Có thể nối update vào Composer `post-update-cmd`, nhưng chỉ làm khi muốn dependency update tự sửa generated resources trong working tree và pipeline xử lý diff đó có chủ đích.
@@ -175,7 +167,7 @@ Không cho agent lấy package docs tùy tiện từ internet rồi tự chạy 
 Đọc repo rules → inspect versions/schema → tìm docs đúng version
        → đề xuất thay đổi nhỏ → review tool actions/diff
        → chạy Pint/static checks/tests trong sandbox → human review/merge
-<!-- Output: artifact minh họa đúng contract của package; cần verify bằng consumer-like integration test. -->
+<!-- Output: workflow kết thúc ở diff/test review; không có tool write hoặc merge nào được coi là tự động thành công. -->
 ```
 
 - Tách đọc schema/log khỏi sửa dữ liệu; dùng DB snapshot/sanitized fixtures khi có thể.

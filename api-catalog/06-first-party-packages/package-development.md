@@ -66,7 +66,7 @@ public function register(): void
 **Khi dùng.** Dùng để bind interface, singleton/factory và default config. Đưa route/event/publish/command registration sang `boot()`.
 
 > [!WARNING]
-> Oracle là app boot không tạo external side effect chỉ vì provider được load; test provider dependency ở nhiều thứ tự để phát hiện resolve quá sớm.
+> Khi kiểm tra, app boot không tạo external side effect chỉ vì provider được load; test provider dependency ở nhiều thứ tự để phát hiện resolve quá sớm.
 
 #### `boot()`
 
@@ -84,7 +84,7 @@ public function boot(): void
 **Khi dùng.** Dùng cho integration registration cần framework/container đã sẵn sàng. Không query tenant hoặc mutate business data trong mỗi bootstrap.
 
 > [!NOTE]
-> Oracle là route/view/resource xuất hiện đúng khi package enabled và boot không ghi dữ liệu; route cache/config cache phải được kiểm tra trong consumer app.
+> Khi kiểm tra, route/view/resource xuất hiện đúng khi package enabled và boot không ghi dữ liệu; route cache/config cache phải được kiểm tra trong consumer app.
 
 ## Package discovery và đăng ký tường minh
 
@@ -118,7 +118,7 @@ $timeout = config('courier.timeout');
 **Khi dùng.** Dùng để package chạy được ngay sau install, đồng thời cho app override key. Với nested config, kiểm tra semantics merge và không đặt secret thật trong default file.
 
 > [!NOTE]
-> Oracle là config consumer đã khai báo không bị default overwrite; test cả `config:cache` và app chưa publish config.
+> Khi kiểm tra, config consumer đã khai báo không bị default overwrite; test cả `config:cache` và app chưa publish config.
 
 #### `publishes()`
 
@@ -134,7 +134,7 @@ $this->publishes([
 **Khi dùng.** Dùng cho config/assets/views cần chỉnh sửa phía app. Giữ runtime fallback qua `mergeConfigFrom()` và không publish secret hoặc credential.
 
 > [!WARNING]
-> Oracle là publish không âm thầm overwrite file đã chỉnh sửa; kiểm tra `--force` riêng vì nó có thể phá local policy/config.
+> Khi kiểm tra, publish không âm thầm overwrite file đã chỉnh sửa; kiểm tra `--force` riêng vì nó có thể phá local policy/config.
 
 #### `loadRoutesFrom()`
 
@@ -148,7 +148,7 @@ $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 **Khi dùng.** Dùng cho route nội bộ package với name/prefix/middleware ổn định; để consumer opt-out hoặc override khi cần.
 
 > [!WARNING]
-> Oracle là route không public nhầm khi discovery bật và route cache rebuild đúng; route registration không phải authorization boundary.
+> Khi kiểm tra, route không public nhầm khi discovery bật và route cache rebuild đúng; route registration không phải authorization boundary.
 
 #### `loadViewsFrom()`
 
@@ -163,7 +163,7 @@ return view('courier::dashboard');
 **Khi dùng.** Dùng cho UI package có fallback mặc định và extension seam rõ. Giữ data preparation/authorization ngoài Blade.
 
 > [!NOTE]
-> Oracle là package view dùng được khi chưa publish và override của consumer không làm rơi vào path ngoài allowlist.
+> Khi kiểm tra, package view dùng được khi chưa publish và override của consumer không làm rơi vào path ngoài allowlist.
 
 #### `loadTranslationsFrom()`
 
@@ -178,7 +178,7 @@ $label = __('courier::messages.retry');
 **Khi dùng.** Dùng cho package cần đa ngôn ngữ, giữ key ổn định và fallback rõ. Không lưu secret, feature flag hoặc config mutable trong translation file.
 
 > [!NOTE]
-> Oracle là locale thiếu key rơi về fallback có chủ đích; test locale package và locale consumer override khi release.
+> Khi kiểm tra, locale thiếu key rơi về fallback có chủ đích; test locale package và locale consumer override khi release.
 
 #### `publishesMigrations()`
 
@@ -194,7 +194,7 @@ $this->publishesMigrations([
 **Khi dùng.** Dùng khi package cần schema do consumer sở hữu và review trong deployment. Thiết kế migration backward-compatible với rolling release.
 
 > [!WARNING]
-> Oracle là publish không tạo duplicate migration class/timestamp; destructive schema change cần expand/contract plan.
+> Khi kiểm tra, publish không tạo duplicate migration class/timestamp; destructive schema change cần expand/contract plan.
 
 #### `commands()`
 
@@ -208,7 +208,7 @@ $this->commands([SyncCourierCatalog::class]);
 **Khi dùng.** Dùng cho package CLI/admin workflow; command parse input rồi gọi service, giữ side effect/idempotency ở layer domain.
 
 > [!NOTE]
-> Oracle là command có exit code/error contract rõ và HTTP boot không load console-only dependency; test command qua consumer-like app.
+> Khi kiểm tra, command có exit code/error contract rõ và HTTP boot không load console-only dependency; test command qua consumer-like app.
 
 #### `runningInConsole()`
 
@@ -224,7 +224,7 @@ if ($this->app->runningInConsole()) {
 **Khi dùng.** Dùng để tránh load CLI-only integration trong web request. Không dùng để bỏ qua policy hoặc suy luận mọi console invocation đều trusted.
 
 > [!NOTE]
-> Oracle là HTTP request không đăng ký console-only behavior còn CLI/worker có capability cần thiết; test cả `artisan` và HTTP kernel.
+> Khi kiểm tra, HTTP request không đăng ký console-only behavior còn CLI/worker có capability cần thiết; test cả `artisan` và HTTP kernel.
 
 ## Routes, migrations và operational compatibility
 
@@ -242,7 +242,7 @@ $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 **Khi dùng.** Dùng `loadRoutesFrom()` với prefix/name/middleware contract rõ và authorize trong route/controller. Không gọi destructive cleanup trong `boot()` hoặc giả định package có thể tự undo route đã load.
 
 > [!NOTE]
-> Oracle là route registration không có destructive side effect; cleanup chạy qua explicit command/migration với authorization vận hành.
+> Khi kiểm tra, route registration không có destructive side effect; cleanup chạy qua explicit command/migration với authorization vận hành.
 
 Package routes nên có namespace/prefix tùy chỉnh được, tên route ổn định, middleware default an toàn và đường opt-out/documentation. Không assume route discovery xử lý authorization thay package. Migration publish phải idempotent theo schema rollout và tương thích nâng cấp; package không nên âm thầm migrate database khi app boot.
 
@@ -259,7 +259,7 @@ $this->app->instance(CourierClient::class, $fakeClient);
 $this->artisan('vendor:publish', [
     '--tag' => 'courier-config',
 ])->assertExitCode(0);
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: fake binding được dùng trong test và config file được publish thành công; không gọi provider thật.
 ```
 
 Tách unit test domain/service khỏi feature test provider/route/migration. CI nên chạy test trên matrix PHP/Laravel, Pint, static analysis và consumer workbench. Fake framework services không thay integration test cho HTTP provider, database driver hoặc filesystem adapter thực.

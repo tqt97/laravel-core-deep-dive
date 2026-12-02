@@ -43,7 +43,7 @@ Pulse phù hợp phát hiện “triệu chứng/đường xu hướng”; Teles
 
 ## Pulse: storage, ingestion và sampling
 
-#### Sampling và storage của Pulse
+#### `config/pulse.php` recorder và sampling
 
 ```php
 // config/pulse.php
@@ -59,7 +59,7 @@ Pulse phù hợp phát hiện “triệu chứng/đường xu hướng”; Teles
 **Khi dùng.** Dùng sampling để kiểm soát ingest/storage cost, nhưng giữ recorder đầy đủ cho signal bảo mật hoặc audit cần exactness. Tách Redis ingest khỏi queue nếu burst telemetry có thể làm nghẽn workload nghiệp vụ.
 
 > [!NOTE]
-> Oracle là sampled dashboard không được dùng làm audit count; signal security/compliance phải có recorder/retention riêng.
+> Khi kiểm tra, sampled dashboard không được dùng làm audit count; signal security/compliance phải có recorder/retention riêng.
 
 Pulse first-party storage cần MySQL, MariaDB hoặc PostgreSQL; app dùng database khác có thể cấu hình một DB riêng cho telemetry. Trên high traffic, dùng Redis ingest (Redis 6.2+ và client được hỗ trợ), chạy `pulse:work` dưới process monitor và restart graceful bằng `pulse:restart` khi deploy. Không dùng cùng Redis connection với queue nếu docs/kiến trúc khuyên tách để ingest spikes không tranh tài nguyên queue.
 
@@ -67,7 +67,7 @@ Pulse first-party storage cần MySQL, MariaDB hoặc PostgreSQL; app dùng data
 PULSE_DB_CONNECTION=pulse
 PULSE_INGEST_DRIVER=redis
 PULSE_REDIS_CONNECTION=pulse
-# Output: runtime đọc biến cấu hình theo deployment environment; không đưa secret vào source control.
+# Output: Pulse dùng connection `pulse` và Redis ingest riêng; sampling 0.1 giảm volume nhưng dashboard không phải audit count.
 ```
 
 Sampling giảm volume nhưng dashboard sẽ hiển thị giá trị xấp xỉ (dấu `~`); không dùng sampled data cho billing, compliance count hay alert cần chính xác tuyệt đối. Chọn rate theo volume và metric, đo error bars, và giữ recorder cho exception/security event ở chế độ phù hợp với yêu cầu incident response.
@@ -80,7 +80,7 @@ Pulse mặc định giới hạn dashboard ở `local`; production cần định
 
 ```php
 Gate::define('viewPulse', fn (User $user) => $user->isOperationsAdmin());
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: chỉ operations admin được qua Gate viewPulse; ẩn link UI không thay authorization.
 ```
 
 Pulse có thể expose user identity/URL/query/usage tuỳ recorder/card; chỉ thu thập dữ liệu cần cho mục tiêu vận hành. Custom card phải aggregate an toàn, lọc tenant và không đưa raw request payload hoặc secret vào labels.
@@ -100,7 +100,7 @@ Telescope::filter(function (IncomingEntry $entry): bool {
         || $entry->isSlowQuery()
         || $entry->hasMonitoredTag();
 });
-// Output: đối chiếu với contract và output được mô tả trong section này.
+// Output: local giữ toàn bộ entry; production chỉ giữ exception, failed job, slow query và monitored tag trước storage.
 ```
 
 **Bản chất.** `Telescope::filter()` quyết định giữ/bỏ từng `IncomingEntry` trước storage. Nó không phải dashboard authorization và không thay redaction ở watcher/input boundary.
@@ -108,22 +108,21 @@ Telescope::filter(function (IncomingEntry $entry): bool {
 **Khi dùng.** Dùng để giảm entry không có giá trị điều tra trong môi trường production; giữ exception/failed job và signal security theo policy riêng.
 
 > [!NOTE]
-> Oracle là entry không reportable bị loại trước storage còn exception/failed job cần điều tra vẫn được giữ; filter không phải access control.
+> Khi kiểm tra, entry không reportable bị loại trước storage còn exception/failed job cần điều tra vẫn được giữ; filter không phải access control.
 
 #### `filterBatch()`
 
 ```php
-Telescope::filter(function (IncomingEntry $entry): bool {
-    if (app()->environment('local')) {
-        return true;
-    }
-
-    return $entry->isReportableException()
-        || $entry->isFailedJob()
-        || $entry->isSlowQuery()
-        || $entry->hasMonitoredTag();
+Telescope::filterBatch(function (Collection $entries): bool {
+    return app()->environment('local')
+        || $entries->contains(fn (IncomingEntry $entry): bool =>
+            $entry->isReportableException()
+            || $entry->isFailedJob()
+            || $entry->isSlowQuery()
+            || $entry->hasMonitoredTag()
+        );
 });
-// Output: đối chiếu với contract và output được mô tả trong section này.
+// Output: cả batch được giữ nếu có signal cần điều tra; health-check batch không có signal bị loại.
 ```
 
 **Bản chất.** `filterBatch()` quyết định giữ/bỏ cả batch entry của một request/command. Nó khác `Telescope::filter()` ở lifecycle batch và có thể loại nhiều entry cùng lúc.
@@ -131,7 +130,7 @@ Telescope::filter(function (IncomingEntry $entry): bool {
 **Khi dùng.** Dùng khi muốn quyết định theo aggregate request/command, chẳng hạn bỏ health check noise; không dùng để thay quyền truy cập dashboard hoặc redaction.
 
 > [!NOTE]
-> Oracle là cả batch của request/command bị loại cùng nhau; không dùng để che riêng một entry nhạy cảm mà quên batch metadata.
+> Khi kiểm tra, cả batch của request/command bị loại cùng nhau; không dùng để che riêng một entry nhạy cảm mà quên batch metadata.
 
 Telescope mặc định cho phép dashboard trong local; production cần bảo vệ `viewTelescope` Gate và giới hạn watcher/filter. `Telescope::filter()` lọc entry riêng lẻ; `filterBatch()` loại cả nhóm entry của một request/command. Filter tốt để giảm volume, nhưng không thay redaction: dữ liệu nhạy cảm không nên được capture rồi hy vọng filter luôn chạy đúng.
 
@@ -146,7 +145,7 @@ Telescope::filter(function (IncomingEntry $entry): bool {
         || $entry->isSlowQuery()
         || $entry->hasMonitoredTag();
 });
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: filter từng entry trước storage; dữ liệu nhạy cảm vẫn phải được redact trước khi watcher capture.
 ```
 
 Gọi `hideSensitiveRequestDetails()` trong Telescope service provider và rà watcher cho Authorization/cookie, password/reset token, webhook payload, SQL bindings, mail body, notification và job payload. Không bật `DumpWatcher` hoặc capture mọi request trên production nếu không có retention/access/redaction policy phù hợp.
@@ -170,7 +169,7 @@ $tags = Telescope::tag(function (IncomingEntry $entry): array {
 **Khi dùng.** Dùng tag có cardinality vừa phải như tenant/request/job class. Tránh tag theo UUID/user input không giới hạn vì làm storage/index phình to.
 
 > [!NOTE]
-> Oracle là tag có cardinality bounded và không chứa token/PII; tag chỉ hỗ trợ query, không thay redaction hoặc authorization.
+> Khi kiểm tra, tag có cardinality bounded và không chứa token/PII; tag chỉ hỗ trợ query, không thay redaction hoặc authorization.
 
 - Dashboard access và telemetry data access là hai policy riêng: bảo vệ route, database backup/export và operator role.
 - Dùng `Telescope::tag()` cho traceable business IDs không nhạy cảm; tag không phải partition/authorization boundary và có thể làm lộ ID nếu dashboard share rộng.

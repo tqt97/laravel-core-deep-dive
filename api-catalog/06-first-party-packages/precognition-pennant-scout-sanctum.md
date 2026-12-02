@@ -31,7 +31,7 @@
 
 ## Precognition: dùng lại validation server cho live form
 
-#### Precognition request
+#### Precognition request với `withHeader()` và `postJson()`
 
 ```php
 $response = $this->withHeader('Precognition', 'true')
@@ -44,7 +44,7 @@ $response = $this->withHeader('Precognition', 'true')
 **Khi dùng.** Dùng cho live validation với cùng server rules; bỏ qua upload/side effect tốn kém ở precognitive branch và submit lại toàn bộ payload thật.
 
 > [!WARNING]
-> Oracle là request precognitive không tạo row/email/counter nhưng submit thật vẫn validate và authorize lại; rate-limit endpoint để mỗi keystroke không tạo tải bất thường.
+> Khi kiểm tra, request precognitive không tạo row/email/counter nhưng submit thật vẫn validate và authorize lại; rate-limit endpoint để mỗi keystroke không tạo tải bất thường.
 
 Precognition cho frontend gửi request kiểm tra trước khi submit thật, dùng Form Request/rules hiện có thay vì sao chép logic validation sang JavaScript. Request này đi qua toàn bộ route middleware và resolve controller dependencies/Form Request, nhưng không gọi controller action. Vì vậy, middleware và constructor/dependency không được giả định rằng request đã submit thành công; mọi side effect phải nhận biết precognitive request.
 
@@ -54,7 +54,7 @@ use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 
 Route::post('/users', StoreUserController::class)
     ->middleware(HandlePrecognitiveRequests::class);
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: precognitive request được middleware nhận diện; validation chạy nhưng StoreUserController không tạo user.
 ```
 
 Frontend cần helper phù hợp Vue/React/Alpine hoặc gửi header/protocol đúng theo tài liệu. Form Request có thể phân biệt precognitive request để bỏ qua rule tốn kém khi chỉ cần feedback sớm:
@@ -76,7 +76,7 @@ public function rules(): array
         ],
     ];
 }
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: precognitive request bỏ uncompromised/upload requirement tốn kém; submit thật vẫn chạy đầy đủ rule.
 ```
 
 - Mặc định file không được upload/validate trong precognitive request để tránh tải đi tải lại; chỉ bắt buộc ở submit thật nếu flow cần.
@@ -102,7 +102,7 @@ Feature::define('new-checkout', fn (User|null $user) => match (true) {
 if (Feature::for($user)->active('new-checkout')) {
     // Chọn implementation mới.
 }
-// Output: đối chiếu với contract và output được mô tả trong section này.
+// Output: feature resolver trả state sticky theo user scope; giá trị active không thay thế Policy/Gate.
 ```
 
 **Bản chất.** Resolved value được lưu theo scope/driver; lottery không phải sampling mới ở mỗi request. Chọn scope tường minh (`User`, `Team`, tenant) để rollout sticky và tránh vô tình trộn namespace.
@@ -110,7 +110,7 @@ if (Feature::for($user)->active('new-checkout')) {
 **Khi dùng.** Dùng `Feature::define()` để khai báo resolver và `Feature::value()` khi cần phân nhánh theo variant như `blue`/`green`; `active()` chỉ phù hợp kiểm tra enabled state.
 
 > [!NOTE]
-> Oracle là cùng user/team nhận cùng variant trong lifecycle đã chọn; feature flag không phải authorization, và `purge()`/resolver change có thể đổi behavior hàng loạt.
+> Khi kiểm tra, cùng user/team nhận cùng variant trong lifecycle đã chọn; feature flag không phải authorization, và `purge()`/resolver change có thể đổi behavior hàng loạt.
 
 #### `Feature::when()` và `Feature::unless()`
 
@@ -127,24 +127,7 @@ Feature::when('new-checkout',
 **Khi dùng.** Dùng để chọn implementation nhỏ, có fallback rõ và dễ xóa sau rollout. Không đặt payment/authorization side effect trong callback chỉ vì flag active.
 
 > [!NOTE]
-> Oracle là false/true/variant path được test riêng và rollout thay đổi không làm mất backward compatibility; flag vẫn phải đi sau Policy/Gate nếu liên quan quyền.
-
-```php
-use App\Models\User;
-use Illuminate\Support\Lottery;
-use Laravel\Pennant\Feature;
-
-Feature::define('new-checkout', fn (User|null $user) => match (true) {
-    $user === null => false,
-    $user->isInternalTeamMember() => true,
-    default => Lottery::odds(1 / 100),
-});
-
-if (Feature::for($user)->active('new-checkout')) {
-    // Chọn implementation mới.
-}
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
-```
+> Khi kiểm tra, false/true/variant path được test riêng và rollout thay đổi không làm mất backward compatibility; flag vẫn phải đi sau Policy/Gate nếu liên quan quyền.
 
 Resolved value được lưu theo scope/driver; lottery không phải sampling mới ở mỗi request. Chọn scope tường minh (`User`, `Team`, tenant) để rollout sticky và tránh vô tình trộn namespace. Nếu scope có thể `null` trong job/CLI/guest route, khai báo nullable và quyết định rõ behavior.
 
@@ -164,7 +147,7 @@ foreach ($users as $user) {
         // Không phát sinh một lần đọc storage riêng cho từng user.
     }
 }
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: feature values được preload cho collection; vòng lặp không đọc storage riêng cho từng user.
 ```
 
 ## Sanctum: SPA cookie hay personal access token
@@ -193,7 +176,7 @@ $allowed = $request->user()->tokenCan('orders:read');
 **Khi dùng.** Dùng PAT cho mobile/third-party client với expiry/revocation rõ. Với first-party SPA, giữ cookie/CSRF flow và đừng coi `tokenCan()` là authorization duy nhất.
 
 > [!WARNING]
-> Oracle là plaintext token không xuất hiện lần thứ hai trong log/database và token hết hạn/revoke bị từ chối; request SPA có thể làm `tokenCan()` true nên Policy vẫn bắt buộc.
+> Khi kiểm tra, plaintext token không xuất hiện lần thứ hai trong log/database và token hết hạn/revoke bị từ chối; request SPA có thể làm `tokenCan()` true nên Policy vẫn bắt buộc.
 
 Với SPA cookie, các app phải cùng top-level domain; cấu hình stateful domains gồm port nếu dùng, bật `$middleware->statefulApi()` trong `bootstrap/app.php`, CORS `supports_credentials`, cookie domain phù hợp và HTTP client gửi credentials/XSRF token. Flow thường bắt đầu bằng `GET /sanctum/csrf-cookie`, rồi login session bình thường; `/sanctum/csrf-cookie` chỉ khởi tạo CSRF cookie, không đăng nhập user. Khi gặp 401/419, phân biệt session hết hạn với CORS/stateful-domain sai cấu hình.
 
@@ -205,7 +188,7 @@ Với SPA cookie, các app phải cùng top-level domain; cấu hình stateful d
 
 // Client khởi tạo CSRF trước POST /login; Axios cần withCredentials + withXSRFToken.
 axios.get('/sanctum/csrf-cookie');
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: server đặt CSRF cookie trước login; request này chưa tạo authenticated session.
 ```
 
 ```php
@@ -216,7 +199,7 @@ $plainTextToken = $user->createToken(
 )->plainTextToken;
 
 // Chỉ trả plain-text token một lần qua TLS; không log hoặc lưu lại ở client không an toàn.
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: plaintext personal token chỉ xuất hiện ở lần phát hành; database giữ hash và metadata.
 ```
 
 Protect route bằng `auth:sanctum`; middleware `abilities` yêu cầu mọi ability, còn `ability` yêu cầu ít nhất một. Ability là scope của token, không thay Policy kiểm tra actor có quyền trên resource cụ thể. Đặc biệt, `tokenCan()` trả `true` cho request SPA first-party; vì vậy Policy cần đồng thời kiểm tra user/resource ownership hoặc quyền nghiệp vụ.
@@ -243,7 +226,7 @@ $hits = Article::search($query)
 **Khi dùng.** Dùng cho full-text/search ranking sau khi tenant/index scope đã rõ. Reconcile index khi model thay đổi và fallback khi engine unavailable.
 
 > [!NOTE]
-> Oracle là document ngoài tenant không xuất hiện dù search query rộng; test index lag, delete propagation, engine timeout và hydration query budget.
+> Khi kiểm tra, document ngoài tenant không xuất hiện dù search query rộng; test index lag, delete propagation, engine timeout và hydration query budget.
 
 ```php
 use Laravel\Scout\Searchable;
@@ -271,7 +254,7 @@ class Article extends Model
 $articles = Article::search($term)
     ->where('tenant_id', $tenant->getKey())
     ->get();
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: Scout trả kết quả từ search index; tenant filter và resource authorization vẫn thuộc application.
 ```
 
 `database` engine phù hợp khi muốn full-text/LIKE không có dịch vụ riêng; engine ngoài hỗ trợ typo tolerance/facets/semantic tùy driver. Collection engine nạp candidates vào PHP, chỉ dành cho test/prototype/dataset rất nhỏ.

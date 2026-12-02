@@ -71,7 +71,7 @@ final class TicketTriage implements Agent, HasStructuredOutput
 
 $result = (new TicketTriage)->prompt($ticketText);
 $data = $result->toArray();
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: typed data có category/priority/summary theo schema; domain vẫn phải validate nội dung trước khi hành động.
 ```
 
 Schema bảo đảm shape/type theo khả năng provider, không chứng minh nội dung đúng sự thật hay được phép áp dụng. Validate output như input bên ngoài; domain service quyết định transition cuối cùng.
@@ -84,7 +84,7 @@ Tool method nên nhỏ, typed, có mô tả rõ, trả kết quả tối thiểu
 // Phác thảo: khai báo Tool theo contract của package đang cài.
 // Trong handle(): validate arguments, authorize actor + tenant,
 // kiểm tra trạng thái hiện tại, rồi gọi domain service idempotent.
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: tool chỉ thực thi sau validation/authorization/approval; retry không tạo side effect trùng.
 ```
 
 Laravel AI SDK hỗ trợ tool approval và dispatch các event liên quan. Sub-agent có thể được dùng như tool, nhưng tool cần approval nên đặt ở agent top-level: sub-agent hiện không truyền pending approval lên parent theo cùng semantics. Khi tool ném exception, agent có thể tiếp tục và model nhận lỗi làm tool result; không đưa thông tin nhạy cảm trong exception message.
@@ -99,12 +99,12 @@ $conversation = Agent::continue($conversationId, as: $user);
 // Output: history được khôi phục trong participant scope đã chỉ định.
 ```
 
-**Bản chất.** Package có conversation persistence khi publish migration; trước khi tải lịch sử, luôn ràng buộc conversation với user/tenant hiện tại. Giới hạn số message, redact dữ liệu nhạy cảm, đặt retention/deletion policy, và tránh gửi toàn bộ lịch sử không cần thiết.
+**Bản chất.** `provider()` chọn adapter/model để agent khởi tạo ở execution time; nó định tuyến capability và budget tới provider, không tải conversation history hoặc tự bảo vệ tenant/credential.
 
 **Khi dùng.** Authorize conversation theo user/tenant trước khi gọi, giới hạn history/token và redact dữ liệu. Không nhận ID từ client rồi tiếp tục vô điều kiện.
 
 > [!NOTE]
-> Oracle là conversation chỉ được load khi `$user` sở hữu đúng tenant; history vượt budget hoặc ID ngoài scope phải bị từ chối.
+> Khi kiểm tra, conversation chỉ được load khi `$user` sở hữu đúng tenant; history vượt budget hoặc ID ngoài scope phải bị từ chối.
 
 #### `provider()`
 
@@ -121,7 +121,7 @@ $agent = Agent::make()
 **Khi dùng.** Dùng để cấu hình capability, timeout, token budget và failover rõ ràng. Ghi telemetry provider/model/cost; không để model tự quyết định secret hoặc tenant scope.
 
 > [!NOTE]
-> Oracle là provider/model được resolve ở execution time với timeout và token budget rõ; không serialize client credential vào job.
+> Khi kiểm tra, provider/model được resolve ở execution time với timeout và token budget rõ; không serialize client credential vào job.
 
 Package có conversation persistence khi publish migration; trước khi tải lịch sử, luôn ràng buộc conversation với user/tenant hiện tại. Giới hạn số message, redact dữ liệu nhạy cảm, đặt retention/deletion policy, và tránh gửi toàn bộ lịch sử không cần thiết.
 
@@ -150,7 +150,7 @@ foreach ($stream as $chunk) {
 **Khi dùng.** Dùng cho UX tương tác; đặt timeout, backpressure và cleanup khi client disconnect. Không đưa tool side effect vào stream mà thiếu idempotency/approval.
 
 > [!NOTE]
-> Oracle là partial output có thể đã gửi trước disconnect/error; client phải xử lý incomplete turn và backpressure.
+> Khi kiểm tra, partial output có thể đã gửi trước disconnect/error; client phải xử lý incomplete turn và backpressure.
 
 #### `queue()`
 
@@ -167,7 +167,7 @@ return response()->json(['job_id' => $job->job?->getJobId()]);
 **Khi dùng.** Dùng cho tác vụ dài hoặc cần retry. Persist job/conversation status, authorize polling endpoint và dùng idempotency key để retry không tạo duplicate tool side effect.
 
 > [!NOTE]
-> Oracle là caller nhận status/job reference thay vì answer sync; retry phải dùng idempotency key và polling authorization.
+> Khi kiểm tra, caller nhận status/job reference thay vì answer sync; retry phải dùng idempotency key và polling authorization.
 
 - `stream()` phù hợp phản hồi tương tác; nếu trả stream từ route, thiết kế auth, timeout, disconnect cleanup và proxy buffering cho SSE.
 - `queue()` phù hợp tác vụ dài; phản hồi bất đồng bộ cần trạng thái/job ID và polling/broadcast có authorization.
@@ -184,7 +184,7 @@ $response = (new TicketTriage)->prompt(
     $ticketText,
     provider: [Lab::OpenAI, Lab::Anthropic],
 );
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: provider đầu tiên lỗi loại FailoverableException thì SDK thử provider kế tiếp; lỗi validation không fallback.
 ```
 
 Failover chỉ chạy với `FailoverableException` như rate limit, provider overloaded/unavailable hoặc thiếu credits; lỗi request/validation thông thường không tự fallback. Provider dự phòng có thể khác model, chính sách lưu dữ liệu, vùng xử lý và giá. Không retry mù thao tác có side effect; tách quyết định model khỏi lệnh thực thi domain.
@@ -195,7 +195,7 @@ Failover chỉ chạy với `FailoverableException` như rate limit, provider ov
 use Laravel\Ai\Embeddings;
 
 $vectors = Embeddings::for($documents)->generate();
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: mỗi document nhận vector theo model/dimensions hiện tại; cache key phải gắn provider/model/normalization.
 ```
 
 Vector search cần embedding model/dimension nhất quán giữa ingest và query, vector column/index phù hợp driver, cùng kế hoạch re-embedding khi đổi model. Laravel 13 hỗ trợ truy vấn vector trên PostgreSQL + `pgvector` và MariaDB 11.7+; docs có `Schema::ensureVectorExtensionExists()` và vector index HNSW/cosine. Cast `AsVector` nằm ở Eloquent core; xem [bài casts](../01-eloquent-database/eloquent-casts-scopes-and-hooks.md). Kiểm tra metric, index, filter tenant và query plan. Không xem similarity score là authorization hoặc bằng chứng đủ để truy cập record.
@@ -225,7 +225,7 @@ $result = Classification::of($supportRequest)
     ->classify();
 
 $urgent = $result['urgent']->isTrue(threshold: 0.85);
-// Output: đối chiếu với contract và output được mô tả trong section này.
+// Output: câu trả lời urgent chỉ được route khi schema hợp lệ và probability đạt ngưỡng 0.85.
 ```
 
 **Bản chất.** `Classification::of(...)->questions(...)->classify()` trả câu trả lời typed kèm probability/score; hữu ích cho routing/moderation có ngưỡng. Classification experimental không biến probability thành sự thật hoặc authorization.
@@ -233,7 +233,7 @@ $urgent = $result['urgent']->isTrue(threshold: 0.85);
 **Khi dùng.** Dùng khi cần output typed để route/moderate sau đó; validate schema và đặt threshold domain trước khi biến kết quả thành workflow hoặc notification.
 
 > [!NOTE]
-> Oracle là output đúng schema và threshold; probability không phải sự thật tuyệt đối hay authorization decision.
+> Khi kiểm tra, output đúng schema và threshold; probability không phải sự thật tuyệt đối hay authorization decision.
 
 #### `Collection::rerank(...)`
 
@@ -248,7 +248,7 @@ $ranked = $candidates->rerank($query, limit: 8);
 **Khi dùng.** Dùng sau retrieval để cải thiện top-k với candidate set bounded. Lọc tenant/permission trước, giới hạn candidate count và đo provider latency/cost.
 
 > [!NOTE]
-> Oracle là thứ tự candidate thay đổi theo score nhưng tenant/authorization filter đã chạy trước rerank.
+> Khi kiểm tra, thứ tự candidate thay đổi theo score nhưng tenant/authorization filter đã chạy trước rerank.
 
 SDK còn có `Image::of(...)->generate()`, audio generation/transcription, multimodal attachments, file stores và provider vector stores. Năng lực phụ thuộc provider/model; xử lý output như untrusted content, kiểm tra file/URL và lưu ở storage có ACL. Gọi media API có chi phí/latency cao; queue hóa tác vụ dài, giới hạn bytes/duration, và không cho input user tùy ý tải URL nội bộ.
 
@@ -267,7 +267,7 @@ public function tools(): iterable
         (new WebFetch)->max(3)->allow(['docs.laravel.com']),
     ];
 }
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: provider chỉ được dùng web tool trong domain allowlist và giới hạn số lần gọi; kết quả vẫn là untrusted content.
 ```
 
 `allow()` giới hạn domain, không chứng minh nội dung trang đáng tin hay an toàn. Xem kết quả web/file như input không tin cậy; chống prompt injection, không để model tự quyết định truy cập tenant hoặc thực thi side effect. Với `FileSearch`, scope store và metadata filter theo tenant trước khi expose; không giả định metadata filter thay được ACL ở tầng ứng dụng. `CodeExecution` chạy trong sandbox provider, nhưng dữ liệu/file đưa vào vẫn có thể rời hệ thống của bạn; chỉ bật khi chấp nhận data residency và policy của provider.
@@ -292,7 +292,7 @@ $message->save();
 **Khi dùng.** Dùng để biểu diễn terminal failure, không tự retry. Trước khi retry tool side effect, kiểm tra idempotency key/provider state hoặc chuyển sang manual reconciliation.
 
 > [!NOTE]
-> Oracle là turn failed giữ completed steps; retry interrupted tool phải kiểm tra provider state trước side effect.
+> Khi kiểm tra, turn failed giữ completed steps; retry interrupted tool phải kiểm tra provider state trước side effect.
 
 Store đánh dấu turn lỗi là `MessageStatus::Failed` nhưng vẫn giữ các bước đã hoàn tất. Tool call không có result được gửi lại như interrupted khi tiếp tục vì SDK không thể biết tool đã chạy trước khi process/provider lỗi hay chưa. Với tác vụ có side effect, đừng retry mù: dùng idempotency key, truy vấn trạng thái domain/reconcile trước khi chạy lại, hoặc yêu cầu người vận hành xử lý trạng thái không xác định. UI có thể đọc `$message->status`, `$message->providerToolCalls()` và `$message->toolResults()` để trình bày trạng thái, nhưng quyết định retry phải thuộc orchestration/domain layer.
 
@@ -308,7 +308,7 @@ TicketTriage::fake([
 $response = (new TicketTriage)->prompt('Khách báo không nhận được hóa đơn.');
 
 TicketTriage::assertPrompted(fn (\Laravel\Ai\Prompts\AgentPrompt $prompt) => $prompt->contains('hóa đơn'));
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: fake chứng minh prompt wiring/expectation; không chứng minh model thật, latency, cost hoặc provider compliance.
 ```
 
 Structured-output fake có thể sinh dữ liệu theo schema nếu không khai báo response; điều đó chỉ kiểm tra wiring/schema, không chứng minh model thật tuân thủ. Fake embeddings không kiểm tra quality, dimensions của provider, vector index hay retrieval relevance.

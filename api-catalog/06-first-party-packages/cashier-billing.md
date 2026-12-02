@@ -47,7 +47,7 @@ $subscription->noProrate()->swap('price_premium_monthly');
 **Khi dùng.** Dùng khi business muốn đổi plan nhưng không tính credit/debit giữa kỳ. Xác nhận provider price, currency, tax và entitlement mapping; webhook vẫn là nguồn đồng bộ trạng thái cuối cùng.
 
 > [!NOTE]
-> Oracle là provider price đổi đúng nhưng không tạo proration charge; local entitlement chỉ đổi sau webhook/reconciliation.
+> Khi kiểm tra, provider price đổi đúng nhưng không tạo proration charge; local entitlement chỉ đổi sau webhook/reconciliation.
 
 #### `newSubscription()->create()`
 
@@ -61,7 +61,7 @@ $subscription = $user->newSubscription('default', $priceId)->create($paymentMeth
 **Khi dùng.** Dùng sau khi server đã allowlist price/payment method và có idempotency strategy. Để webhook/reconciliation quyết định trạng thái cuối cùng.
 
 > [!WARNING]
-> Oracle là retry không tạo hai subscription cho cùng intent; local row và provider state phải reconcile khi response timeout sau khi provider đã tạo charge.
+> Khi kiểm tra, retry không tạo hai subscription cho cùng intent; local row và provider state phải reconcile khi response timeout sau khi provider đã tạo charge.
 
 #### `invoice()` và `invoices()`
 
@@ -76,7 +76,7 @@ $history = $user->invoices();
 **Khi dùng.** Dùng cho UI billing hoặc reconciliation read model. Với accounting/compliance, lưu ledger riêng và map provider invoice ID/receipt.
 
 > [!NOTE]
-> Oracle là invoice ngoài tenant/user scope không được trả; provider pagination/temporary failure phải có fallback thay vì biến empty response thành “không có hóa đơn”.
+> Khi kiểm tra, invoice ngoài tenant/user scope không được trả; provider pagination/temporary failure phải có fallback thay vì biến empty response thành “không có hóa đơn”.
 
 #### `WebhookController`
 
@@ -90,7 +90,7 @@ Route::post('/billing/webhook', [WebhookController::class, 'handleWebhook']);
 **Khi dùng.** Dùng package controller/route contract làm ingestion boundary, rồi phát application event/reconciliation job hẹp cho side effect nội bộ.
 
 > [!WARNING]
-> Oracle là event trùng không lặp side effect và event cũ không ghi đè trạng thái mới; lưu event receipt khi cần audit/replay và không log raw signature/payload chứa PII.
+> Khi kiểm tra, event trùng không lặp side effect và event cũ không ghi đè trạng thái mới; lưu event receipt khi cần audit/replay và không log raw signature/payload chứa PII.
 
 | Nhu cầu | Cashier Stripe | Cashier Paddle |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ if ($subscription?->onGracePeriod()) {
 if ($user->hasIncompletePayment('default')) {
     // Điều hướng user hoàn tất SCA/payment; chưa cấp entitlement mới.
 }
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: quyền paid phụ thuộc subscription status/grace policy; incomplete payment chưa tạo entitlement mới.
 ```
 
 `subscribed()` vẫn true khi subscription bị hủy nhưng đang trong grace period. Phân biệt trial, active, past due, incomplete, paused, canceled-at-period-end và ended; đừng tự ánh xạ tất cả thành một boolean `is_paid` mà không định nghĩa thời điểm chuyển trạng thái. Với Paddle, `paused()`/`onPausedGracePeriod()` có semantics riêng; app phải quyết định có giữ quyền trong thời gian pause hay không.
@@ -141,7 +141,7 @@ $checkout = $request->user()
     ]);
 
 return $checkout;
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: checkout session dùng price ID đã allowlist; redirect success không tự chứng minh payment đã capture.
 ```
 
 Validate plan key rồi ánh xạ sang price ID cấu hình phía server; không để client truyền tùy ý price, quantity, trial days, tax behavior hoặc customer ID. URL quay về chỉ là UX: provider có thể chưa capture/confirm payment, checkout có thể yêu cầu SCA, và webhook có thể đến sau redirect.
@@ -164,7 +164,7 @@ DB::transaction(function () use ($event): void {
     WebhookReceipt::create(['id' => $event->id, 'type' => $event->type]);
     ReconcileBillingState::dispatch($event->customerId)->afterCommit();
 });
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: receipt được ghi idempotent trong transaction; reconciliation job chỉ dispatch sau commit.
 ```
 
 Nếu transaction ghi receipt commit nhưng dispatch gặp lỗi, dùng outbox hoặc scheduled reconciliation để không mất công việc. Không gọi provider network API trong transaction đang giữ row lock. Acknowledge nhanh sau durable receipt/queue handoff, rồi xử lý state và entitlement tách biệt.
@@ -180,7 +180,7 @@ $subscription->noProrate()->swap($nextPriceId);
 
 // Stripe: tạo invoice ngay; invoice luôn được phát hành:
 $subscription->swapAndInvoice($nextPriceId);
-// Output: sample thực thi trong application boundary của bài; side effect/return value phải được assert ở boundary tương ứng.
+// Output: swap áp dụng proration mặc định, noProrate tắt proration và swapAndInvoice phát invoice ngay.
 ```
 
 Plan change có thể tạo invoice tức thời, credit, proration hoặc yêu cầu xác thực thêm; trình bày tổng tiền/chu kỳ hiệu lực trước khi xác nhận. `noProrate()` không có tác dụng trước `swapAndInvoice()` vì phương thức sau luôn phát invoice. Giữ mapping plan nội bộ ↔ provider price/version và audit thay đổi để support có thể giải thích hóa đơn.

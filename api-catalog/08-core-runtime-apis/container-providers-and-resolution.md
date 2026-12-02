@@ -38,7 +38,7 @@
 
 ## Binding và lifetime
 
-#### Auto-resolution
+#### `app(Concrete::class)` — auto-resolution
 
 ```php
 final class Checkout
@@ -95,21 +95,23 @@ $b = app(PaymentGateway::class);
 #### `scoped()`
 
 ```php
-$this->app->scoped(TenantContext::class, fn () =>
-    new TenantContext(request()->user()->tenant_id)
-);
+$this->app->scoped(TenantContext::class, fn () => new TenantContext);
+
+// Middleware sau khi authenticate/authorize nạp context vào instance của lifecycle hiện tại.
+$context = app(TenantContext::class);
+$context->setTenantId($request->user()->tenant_id);
 
 $one = app(TenantContext::class);
 $two = app(TenantContext::class);
-// Output: $one === $two trong một request/job; lifecycle sau nhận instance mới.
+// Output: $one === $two trong một request/job; lifecycle sau nhận instance mới và không giữ tenant cũ.
 ```
 
 **Bản chất.** `scoped()` cache instance trong request hoặc job lifecycle rồi flush ở lifecycle kế tiếp. Đây là lifetime phù hợp cho state cần nhất quán trong một execution nhưng không được rò sang execution khác.
 
-**Khi dùng.** Dùng cho tenant context, per-job accumulator hoặc request-scoped service trong long-lived runtime.
+**Khi dùng.** Dùng cho tenant context, per-job accumulator hoặc request-scoped service trong long-lived runtime. Nạp actor/tenant ở middleware hoặc application boundary sau khi authorization đã chạy; binding không nên tự gọi `request()->user()`.
 
 > [!IMPORTANT]
-> `scoped()` chỉ an toàn nếu runtime reset scope đúng. Integration test phải chạy nhiều request/job trên cùng worker hoặc Octane process, không chỉ resolve hai lần trong cùng test.
+> `scoped()` chỉ an toàn nếu runtime reset scope đúng và mọi execution path (HTTP, queue, CLI) đều khởi tạo context hợp lệ. Integration test phải chạy nhiều request/job trên cùng worker hoặc Octane process; test thêm path không có request để chắc binding không phụ thuộc hidden auth state.
 
 #### `instance(Abstract::class, $object)`
 
@@ -240,7 +242,7 @@ $report = app(ReportGenerator::class);
 **Khi dùng.** Dùng ở bootstrap/integration boundary. Trong domain service, constructor injection làm dependency explicit và dễ test hơn.
 
 > [!NOTE]
-> Nếu `app()` xuất hiện sâu trong domain layer, xem đó là dấu hiệu service locator đang che dependency.
+> Nếu `app()` xuất hiện sâu trong domain layer, unit test thường phải boot container mới biết dependency nào được dùng; chuyển dependency đó vào constructor để graph và failure lộ ngay khi tạo object.
 
 #### `App::make()` và `makeWith()`
 
@@ -257,42 +259,27 @@ $job = app()->makeWith(GenerateReport::class, ['reportId' => $reportId]);
 > [!WARNING]
 > Tên và type của override phải khớp signature. Nếu cần nhiều runtime parameter, factory/DTO thường làm contract rõ hơn makeWith rải rác.
 
-#### `app()->call()`
+#### `app()->call()` và `Container::call()`
 
 ```php
 $result = app()->call(
     [$service, 'run'],
     ['batchId' => $batchId],
 );
-// Output: batchId được truyền theo tên; class dependency còn thiếu được container inject.
-```
-
-**Bản chất.** `call()` invoke callable và resolve những parameter chưa có trong parameter override. Callable chạy ngay; không queue, retry hay transaction hóa method.
-
-**Khi dùng.** Dùng ở integration adapter, command/method injection hoặc callback framework cần dependency injection.
-
-> [!NOTE]
-> Test named argument, nullable/default parameter và exception từ callable. Đừng dùng `call()` để che một domain method có contract mơ hồ.
-
-#### `Container::call()`
-
-```php
 $container = app();
-$result = $container->call(
-    function (Clock $clock, string $format = 'c') {
-        return $clock->now()->format($format);
-    },
+$formatted = $container->call(
+    fn (?Carbon $date = null, string $format = 'c') => $date?->format($format),
     ['format' => 'Y-m-d'],
 );
-// Output: Clock được inject; format được override thành Y-m-d.
+// Output: facade và container contract dùng cùng invocation semantics; Carbon chưa bind nên `$formatted` là null theo default.
 ```
 
-**Bản chất.** `Container::call()` là API trên container contract cho cùng cơ chế method/callable invocation. Chọn nó khi code đã nhận container abstraction thay vì gọi facade.
+**Bản chất.** `app()->call()` là shorthand qua application container; `Container::call()` là contract-level API cho cùng cơ chế invoke callable và inject parameter chưa được override. Callable chạy ngay; không queue, retry hay transaction hóa method. Laravel 13 tôn trọng default `null` của class-typed nullable parameter khi dependency optional và chưa bind.
 
-**Khi dùng.** Dùng trong adapter framework hoặc infrastructure code. Application code đơn giản thường dễ đọc hơn với constructor/method injection trực tiếp.
+**Khi dùng.** Dùng ở integration adapter, command/method injection hoặc callback framework cần dependency injection. Chọn `Container::call()` khi code nhận container abstraction; application code đơn giản thường rõ hơn với constructor/method injection trực tiếp.
 
 > [!IMPORTANT]
-> `call()` không phải `make()`: một cái invoke callable, một cái resolve object. Sai abstraction có thể khiến callback chạy sớm hơn dự kiến.
+> `call()` không phải `make()`: một cái invoke callable, một cái resolve object. Test named argument, nullable/default parameter và exception từ callable; nếu dependency optional thì giữ default rõ ràng, còn dependency bắt buộc phải bind hoặc fail rõ.
 
 #### `resolving()`
 
@@ -329,22 +316,6 @@ $report = app(ReportGenerator::class);
 
 > [!NOTE]
 > Không dùng hook này để phát domain event hoặc gửi email: mỗi resolution lặp lại có thể lặp side effect.
-
-#### `Container::call()` với nullable default
-
-```php
-$result = app()->call(function (?Carbon $date = null) {
-    return $date;
-});
-// Output: trên Laravel 13 khi Carbon chưa bind, null theo nullable default.
-```
-
-**Bản chất.** Laravel 13 tôn trọng default `null` của class-typed nullable parameter khi container không có binding, thay vì tự resolve concrete class trong các trường hợp trước đây.
-
-**Khi dùng.** Dùng nullable default khi dependency thật sự optional; bỏ default hoặc bind tường minh khi callback cần object.
-
-> [!NOTE]
-> Đây là upgrade-sensitive behavior. Test callback thiếu binding trên version đang deploy; đừng suy luận từ PHP reflection hoặc version Laravel khác.
 
 ## Service Provider lifecycle
 
@@ -392,9 +363,10 @@ final class BillingServiceProvider extends ServiceProvider
 ## Flow tham khảo
 
 ```php
-$this->app->scoped(TenantContext::class, fn () =>
-    new TenantContext($request->user()->tenant_id)
-);
+$this->app->scoped(TenantContext::class, fn () => new TenantContext);
+
+// Middleware đã authenticate/authorize và populate context trước khi resolve exporter.
+app(TenantContext::class)->setTenantId($request->user()->tenant_id);
 
 $this->app->when(InvoiceExporter::class)
     ->needs(Filesystem::class)
